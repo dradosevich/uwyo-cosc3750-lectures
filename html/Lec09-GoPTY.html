@@ -1,0 +1,230 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec09-GoPTY slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec08-MoreOnPTY.html">&larr; Lec08-MoreOnPTY</a><a href="index.html">All lectures</a><a href="Lec11-Daemons.html">Lec11-Daemons &rarr;</a></nav><section class="slide title" id="s1"><h1>Pseudo-Terminals</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>Input management</h2><pre><code class="language-go">//Danny Radoseivich
+//Buffered input example
+
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+)
+
+func main() {
+	scanner := bufio.NewScanner(os.Stdin) //scanner to read from standard input
+	my_writer := os.Stdout                //writer to write to standard output
+	fmt.Print("Enter some text: ")
+	for {
+		scanner.Scan()                       // Read a line of input
+		text := string(scanner.Bytes())      // Convert the input bytes to a string
+		if text == "exit" {
+			my_writer.Write([]byte("Exiting...\n")) // Write exit message, converting string to bytes
+			return
+		}
+		my_writer.Write([]byte("You entered: "))
+		my_writer.Write(scanner.Bytes()) // Write the input back to the user, using the original bytes
+		my_writer.Write([]byte("\n"))    // Write a newline after the response
+		fmt.Print("Enter some text: ")
+	}
+}</code></pre></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>Selector</h2><pre><code class="language-go">func echo(args []string, w io.Writer) {
+	for _, arg := range args {
+		w.Write([]byte(arg + " "))
+	}
+	w.Write([]byte("\n"))
+}
+
+func main() {
+	scanner := bufio.NewScanner(os.Stdin) //scanner to read from standard input
+	my_writer := os.Stdout                //writer to write to standard output
+	fmt.Print("$: ")
+	for {
+		scanner.Scan()                                          // Read a line of input
+		args := strings.Split(string(scanner.Bytes()), " ") // Convert the input bytes to a string slice
+		cmd := args[0]                                          // The first word is the command
+		args = args[1:]                                         // The rest are arguments
+		switch cmd {
+		case "exit":
+			return
+		case "echo":
+			// Echo the arguments back to the user
+			echo(args, my_writer)
+
+		default:
+			my_writer.Write([]byte("Unknown command: " + cmd + "\n"))
+		}
+		fmt.Print("$: ")
+	}
+}</code></pre></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>Command execution</h2><pre><code class="language-go">func main() {
+	scanner := bufio.NewScanner(os.Stdin) //scanner to read from standard input
+	my_writer := os.Stdout                //writer to write to standard output
+	fmt.Print("$: ")
+	for {
+		scanner.Scan()                                      // Read a line of input
+		args := strings.Split(string(scanner.Bytes()), " ") // Convert the input bytes to a string slice
+		cmd := args[0]                                      // The first word is the command
+		args = args[1:]                                     // The rest are arguments
+		switch cmd {
+		case "exit":
+			return
+		case "echo":
+			// Echo the arguments back to the user
+			echo(args, my_writer)
+
+		default:
+			//for now we are going to punt the command to exec
+			cmd := exec.Command(cmd, args...) // Create a new command with the given name and arguments
+			cmd.Stdout = my_writer            // Set the command's standard output to our writer
+			cmd.Stderr = my_writer            // Set the command's standard error to our writer
+			err := cmd.Run()                  // Run the command and wait for it to finish
+			if err != nil {
+				fmt.Fprintf(my_writer, "Error executing command: %v\n", err)
+			}
+		}
+		fmt.Print("$: ")
+	}
+}</code></pre></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>Multiline input</h2><img src="images/Lec09-GoPTY/5/image_3.png" alt="Multiline input" loading="lazy"><pre><code class="language-go">func scanArgs(data []byte, atEOF bool) (advance int, token []byte, err error) {
+	start, first := 0, rune(0) //start is the index of the start of the token,
+	// first is the first character of the token
+	for width := 0; start &lt; len(data); start += width {
+		// Iterate over the input data, looking for the start of a token
+		var r rune
+		r, width = utf8.DecodeRune(data[start:])
+		// Decode the next rune (character) from the input data
+		if !unicode.IsSpace(r) {
+			// If the character is not a space, it is the start of a token
+			first = r
+			break
+		}
+	}
+	if isQuote(first) {
+		start++ //skip the opening quote
+	}
+	for width, i := 0, start; i &lt; len(data); i += width {
+		// Iterate over the input data, looking for the end of the token
+		var r rune
+		r, width = utf8.DecodeRune(data[i:]) // Decode the next rune (character) from the input data
+		if ok := isQuote(first); !ok &amp;&amp; unicode.IsSpace(r) || ok &amp;&amp; r == first {
+			// If we are not in a quoted token and we encounter a space,
+			// or if we are in a quoted token and we encounter the closing quote,
+			// then we have reached the end of the token
+			return i + width, data[start:i], nil
+			// Return the index of the next token, the current token, and no error
+		}
+	}
+	if atEOF &amp;&amp; len(data) &gt; start {
+		// If we have reached the end of the input data and there is still a token to return,
+		// return it
+		if isQuote(first) {
+			err = fmt.Errorf("unterminated quote: %q", first)
+		}
+		return len(data), data[start:], err
+	}
+	if isQuote(first) {
+		start-- // if we are at the end of the data and we have an unterminated quote,
+		// we want to include the opening quote in the token
+	}
+	return start, nil, nil // Return the index of the next token, no token, and no error
+}</code></pre></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>Injecting color</h2><pre><code class="language-go">// List of colors
+type color string
+
+const (
+	Reset   color = "\x1b[0m"
+	Red     color = "\x1b[31m"
+	Green   color = "\x1b[32m"
+	Yellow  color = "\x1b[33m"
+	Blue    color = "\x1b[34m"
+	Magenta color = "\x1b[35m"
+	Cyan    color = "\x1b[36m"
+	White   color = "\x1b[37m"
+	Gold    color = "\x1b[38;2;255;196;47m" // #FFC42F
+)
+
+func (c color) colorStart(w io.Writer) {
+	fmt.Fprint(w, c)
+}
+
+func (c color) colorEnd(w io.Writer) {
+	fmt.Fprint(w, Reset)
+}</code></pre><pre><code class="language-go">case "color":
+	// three options
+	// color start &lt;color&gt; - set the color for subsequent output
+	// color end - reset the color to default
+	// color list - list all available colors
+	if len(args) == 0 {
+		fmt.Fprintln(my_writer, "Usage: color &lt;start|end|list&gt; [color]")
+		continue
+	}
+	switch args[0] {
+	case "start":
+		if len(args) != 2 {
+			fmt.Fprintln(my_writer, "Usage: color start &lt;color&gt;")
+			continue
+		}
+		switch args[1] {
+		case "red":
+			Red.colorStart(my_writer)
+		case "green":
+			Green.colorStart(my_writer)
+		case "yellow":
+			Yellow.colorStart(my_writer)
+		case "blue":
+			Blue.colorStart(my_writer)
+		case "magenta":
+			Magenta.colorStart(my_writer)
+		case "cyan":
+			Cyan.colorStart(my_writer)
+		case "white":
+			White.colorStart(my_writer)
+		case "gold":
+			Gold.colorStart(my_writer)
+		default:
+			fmt.Fprintf(my_writer, "Unknown color: %s\n", args[1])
+		}</code></pre></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>Extensible Commands</h2><ul>
+<li>The current PTY has switch statements, but that might not be the most effective use</li>
+<li>Instead commands can be extend by way of some helper types and interfaces</li>
+</ul></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>Status</h2><ul>
+<li>Currently created commands don’t have an internal state</li>
+<li>Some commands do however keep an internal state, like cat</li>
+<li>State can be session dependant or shared across sessions</li>
+<li>Things like history</li>
+</ul></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>Volatile status</h2><ul>
+<li>Status that isn’t persisted</li>
+<li>Lost when the application exits</li>
+<li>Can be done by way of some basic memory storage that works as a stack</li>
+</ul></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>Persistent status</h2><ul>
+<li>Persistence exists across process sessions</li>
+<li>Requires an action to be executed when the application starts and another when the application stops</li>
+</ul></section></main></body></html>

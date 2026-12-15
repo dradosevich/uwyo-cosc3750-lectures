@@ -1,0 +1,179 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec01-sysProg slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec10-MoreOnProccesses.html">&larr; Lec10-MoreOnProccesses</a><a href="index.html">All lectures</a><a href="Lec02-GoOverview.html">Lec02-GoOverview &rarr;</a></nav><section class="slide title" id="s1"><h1>Systems Programming</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>Topics</h2><ul>
+<li>What is systems programming?</li>
+<li>Application Programming Interface</li>
+<li>Understanding the protection ring</li>
+<li>System Calls</li>
+<li>POSIX Standard</li>
+<li>Memory Management</li>
+<li>Files and Filesystems</li>
+<li>Users, Groups, Permissions</li>
+<li>Process Communications</li>
+</ul></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>What is systems programming?</h2><ul>
+<li>“System programming (or systems programming) is the activity of</li>
+<li>programming computer system software. The primary distinguishing</li>
+<li>characteristic of system programming when compared to application</li>
+<li>programming is that application programming aims to produce software that</li>
+<li>provides services directly to the user (for example, a word processor),</li>
+<li>whereas system programming aims to produce software and software</li>
+<li>platforms that provide services to other software, and are designed to work in</li>
+<li>performance-constrained environments, for example, operating systems,</li>
+<li>computational science applications, game engines and AAA video games,</li>
+<li>industrial automation, and software as a service applications”</li>
+</ul></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>What is systems programming?</h2><ul>
+<li>We are working in a different space than you might typically think</li>
+<li>This isn’t geared to end users, or traditional software development</li>
+<li>Instead we are writing “software for software”</li>
+<li>Software that is hardware aware, performance constrained, used by other software</li>
+<li>Things like kernels, drivers, compilers, debuggers</li>
+<li>Historically languages like C, or assembly languages used</li>
+</ul></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>What is systems programming?</h2><div class="cols"><div style="flex:1"><ul>
+<li>Again, historically assembly languages or C</li>
+<li>But now other languages have gained popularity, like scripting languages</li>
+<li>Go provides garbage collection and performance</li>
+</ul></div><div style="flex:1"><img src="images/Lec01-sysProg/5/image_1.gif" alt="What is systems programming?" loading="lazy"></div></div></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>What is systems programming?</h2><ul>
+<li>Takeaways:</li>
+<li>Systems programming is about software, not users</li>
+<li>Manages resources</li>
+<li>Languages evolved with systems</li>
+<li>Go is a modern compromise</li>
+</ul></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>Application Programming Interface</h2><ul>
+<li>APIs provide functionality and documentation that allows one bit of software to be used by another</li>
+<li>There are lots of kinds:</li>
+<li>OS</li>
+<li>Libraries and frameworks</li>
+<li>Remote</li>
+<li>Web</li>
+</ul></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>Understanding the protection ring</h2><div class="cols"><div style="flex:1"><ul>
+<li>Protection ring or hierarchical protection domains</li>
+<li>Protects against system failures</li>
+<li>https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/Priv_rings.svg/1280px-Priv_rings.svg.png</li>
+</ul></div><div style="flex:1"><img src="images/Lec01-sysProg/8/image_1.png" alt="Understanding the protection ring" loading="lazy"></div></div></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>Understanding the protection ring</h2><div class="cols"><div style="flex:1"><ul>
+<li>Kernel space and user space</li>
+<li>Software running under the OS will run in ring 3</li>
+<li>Which has limitations:
+<ul>
+<li>Can’t modify the segment descriptor</li>
+<li>Modify page tables</li>
+<li>Use LGDT or LIDT instructions</li>
+<li>Use I/O instructions in certain ways</li>
+</ul></li>
+<li>https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/Priv_rings.svg/1280px-Priv_rings.svg.png</li>
+</ul></div><div style="flex:1"><img src="images/Lec01-sysProg/9/image_1.png" alt="Understanding the protection ring" loading="lazy"></div></div></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>Understanding the protection ring - takeaways</h2><ul>
+<li>The kernel is one privileged program</li>
+<li>Most of the OS runs in user space</li>
+<li>Most programs are restricted</li>
+<li>System calls are how the kernel is accessed</li>
+</ul></section>
+<section class="slide" id="s11"><span class="num">11</span><h2>System Calls</h2><ul>
+<li>System calls</li>
+<li>An API implemented by the kernel</li>
+<li>Used to access hardware safely</li>
+</ul></section>
+<section class="slide" id="s12"><span class="num">12</span><h2>System Calls</h2><ul>
+<li>There are several services provided:</li>
+<li>Process control</li>
+<li>File and File system Management</li>
+<li>Device management</li>
+<li>Memory management</li>
+<li>Information maintenance</li>
+<li>Communication services</li>
+</ul></section>
+<section class="slide" id="s13"><span class="num">13</span><h2>System Calls</h2><img src="images/Lec01-sysProg/13/image_1.png" alt="System Calls" loading="lazy"></section>
+<section class="slide" id="s14"><span class="num">14</span><h2>POSIX Standard</h2><ul>
+<li>POSIX:</li>
+<li>The Portable Operating System Interface</li>
+<li>Standardized by IEEE</li>
+<li>Defines:</li>
+<li>How to interact with an OS</li>
+<li>What system calls exist</li>
+<li>How they behave</li>
+</ul></section>
+<section class="slide" id="s15"><span class="num">15</span><h2>Memory Management</h2><div class="cols"><div style="flex:1"><ul>
+<li>The OS handles primary and secondary memory usage of applications</li>
+<li>Three main techniques:</li>
+<li>Single allocation</li>
+<li>Partitioned allocation</li>
+<li>Paged memory</li>
+<li>Unix uses paged memory, abstracting application memory into contiguous virtual memory</li>
+</ul></div><div style="flex:1"><img src="images/Lec01-sysProg/15/image_1.png" alt="Memory Management" loading="lazy"></div></div></section>
+<section class="slide" id="s16"><span class="num">16</span><h2>Files and Filesystems</h2><div class="cols"><div style="flex:1"><ul>
+<li>Filesystems structure the data on a disk</li>
+<li>A file is an abstraction used to represent self-contained information</li>
+<li>https://xkcd.com/2143/</li>
+</ul></div><div style="flex:1"><img src="images/Lec01-sysProg/16/image_1.png" alt="Files and Filesystems" loading="lazy"></div></div></section>
+<section class="slide" id="s17"><span class="num">17</span><h2>Files and Filesystems</h2><div class="cols"><div style="flex:1"><ul>
+<li>Unix has specific directories under root</li>
+<li>Each has a specific purpose</li>
+<li>/ is the root directory</li>
+</ul></div><div style="flex:1"><img src="images/Lec01-sysProg/17/image_1.png" alt="Files and Filesystems" loading="lazy"></div></div></section>
+<section class="slide" id="s18"><span class="num">18</span><h2>Files and Filesystems</h2><div class="cols"><div style="flex:1"><ul>
+<li>Linux represents files and directories with inodes</li>
+<li>Stores information about files</li>
+</ul></div><div style="flex:1"><img src="images/Lec01-sysProg/18/image_1.png" alt="Files and Filesystems" loading="lazy"></div></div></section>
+<section class="slide" id="s19"><span class="num">19</span><h2>Users and Groups</h2><div class="cols"><div style="flex:1"><ul>
+<li>We have the basics of files, but how is access managed?</li>
+<li>With users and groups!</li>
+<li>Each user has a User ID (UID)</li>
+<li>Groups have names and Group IDs (GID)</li>
+</ul></div><div style="flex:1"><img src="images/Lec01-sysProg/19/image_1.png" alt="Users and Groups" loading="lazy"></div></div></section>
+<section class="slide" id="s20"><span class="num">20</span><h2>Users and Groups</h2><ul>
+<li>File owners and groups typically have different permission sets</li>
+<li>0 or ---: No permissions</li>
+<li>1 or --x: Execute permission (execute a file or navigate to a directory)</li>
+<li>2 or -w-: Write permission (write a file or add new files in a directory)</li>
+<li>3 or -wx: Write and execute</li>
+<li>4 or r--: Read permission (read a file or list the contents of a directory)</li>
+<li>5 or r-x: Read and execute</li>
+<li>6 or rw-: Read and write</li>
+<li>7 or rwx: Read, write, and execute</li>
+<li>Think binary every file has rwxrwxrwx</li>
+</ul></section>
+<section class="slide" id="s21"><span class="num">21</span><h2>Processes</h2><div class="cols"><div style="flex:1"><ul>
+<li>Processes are launched applications</li>
+<li>Programs must be in Executable and Linkable Format</li>
+<li>Can be identified by the process-ID</li>
+<li>Foreground prevent the communication with the shell</li>
+<li>Background allows the shell to be communicated with</li>
+</ul></div><div style="flex:1"><img src="images/Lec01-sysProg/21/image_1.png" alt="Processes" loading="lazy"></div></div></section>
+<section class="slide" id="s22"><span class="num">22</span><h2>Processes</h2><div class="cols"><div style="flex:1"><ul>
+<li>OS handles communication between processes</li>
+<li>Exit statuses are sent by applications to the OS</li>
+</ul></div><div style="flex:1"><img src="images/Lec01-sysProg/22/image_1.png" alt="Processes" loading="lazy"></div></div></section>
+<section class="slide" id="s23"><span class="num">23</span><h2>Processes</h2><div class="cols"><div style="flex:1"><ul>
+<li>Signals allow any process to communicate with another, self included</li>
+<li>SIGINT is the most common signal</li>
+</ul></div><div style="flex:1"><img src="images/Lec01-sysProg/23/image_1.png" alt="Processes" loading="lazy"></div></div></section></main></body></html>

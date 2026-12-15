@@ -1,0 +1,199 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec12-ExitCodesAndSignals slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec11-Daemons.html">&larr; Lec11-Daemons</a><a href="index.html">All lectures</a><a href="Lec13-ExitCodesAndSignalsPipesandFIFO.html">Lec13-ExitCodesAndSignalsPipesandFIFO &rarr;</a></nav><section class="slide title" id="s1"><h1>Exit Codes and Signals</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>Exit codes</h2><div class="cols"><div style="flex:2"><ul>
+<li>Let’s add some context to things we have implicitly been talking about, and you have been using</li>
+<li>Exit Codes!</li>
+<li>Small ints passed to parent processes when a  process exits</li>
+<li>The way a process notifies its parent</li>
+</ul></div><div style="flex:3"><img src="images/Lec12-ExitCodesAndSignals/2/image_2.png" alt="Exit codes" loading="lazy"><pre><code class="language-go">package main
+
+import (
+	"fmt"
+	"os"
+)
+
+func main() {
+	fmt.Println("Hello, playground")
+	os.Exit(1)
+}</code></pre></div></div></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>Exit codes</h2><div class="cols"><div style="flex:2"><ul>
+<li>Exit status is an 8-bit integer</li>
+<li>If os.exit() is called, deferred functions don’t execute</li>
+<li>But ifa  program panics deferred functions will run!</li>
+<li>If os.exit() occurs in a  go routine all goroutines will terminate</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">package main
+
+import (
+	"fmt"
+	"os"
+)
+
+func main() {
+	defer fmt.Println("Hello, playground")
+	os.Exit(0)
+}</code></pre><pre><code class="language-go">package main
+
+import (
+	"fmt"
+)
+
+func main() {
+	defer fmt.Println("Hello, playground")
+	panic("panic")
+}</code></pre></div></div></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>Child exit codes</h2><div class="cols"><div style="flex:2"><ul>
+<li>Go allows the checking of child exit codes</li>
+<li>os.ProccessState returns an interface</li>
+<li>The value is a syscall.WaitStatus struct in Unix</li>
+</ul></div><div style="flex:3"><img src="images/Lec12-ExitCodesAndSignals/4/image_2.png" alt="Child exit codes" loading="lazy"><pre><code class="language-go">import (
+	"fmt"
+	"os"
+	"os/exec"
+	"syscall"
+)
+
+func exitStatus(state *os.ProcessState) int {
+	if status, ok := state.Sys().(syscall.WaitStatus); ok {
+		return status.ExitStatus()
+	}
+	return -1 // Return -1 if we can't get the exit status
+}
+func ProcessState(e error) *os.ProcessState {
+	if exitErr, ok := e.(*exec.ExitError); ok {
+		return exitErr.ProcessState
+	}
+	return nil
+}
+
+func main() {
+	args := os.Args
+	cmd := exec.Command("ls", args[1])
+	if err := cmd.Run(); err != nil {
+		if status := exitStatus(cmd.ProcessState); status != -1 {
+			fmt.Printf("Child process exited with status: %d\n", status)
+		} else {
+			fmt.Printf("Error running command: %v\n", err)
+		}
+	} else {
+		fmt.Printf("Child process exited successfully\n")
+		status := exitStatus(cmd.ProcessState)
+		fmt.Printf("Child process exit status: %d\n", status)
+	}
+}</code></pre></div></div></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>Signals fundamentals</h2><ul>
+<li>Signals are notifications toa  process that an event has occurred</li>
+<li>Also called software interrupts</li>
+<li>One process can signal another</li>
+<li>Signals can be used as a synchronization technique</li>
+<li>Or even as a basic Inter-Process-Communication (IPC)</li>
+</ul></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>Signals Fundamentals</h2><ul>
+<li>Each signal is a unique small int</li>
+<li>Signals have two broad categories:</li>
+<li>traditional/standard
+<ul>
+<li>Used by the kernel to notify a process</li>
+</ul></li>
+<li>Realtime signals
+<ul>
+<li>Provide an increased range and are queued</li>
+</ul></li>
+</ul></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>Realtime signals</h2><ul>
+<li>Defined in POSIX.1b</li>
+<li>Provide an increased range of signals</li>
+<li>Are queued</li>
+<li>Can specify data</li>
+<li>The order of delivery is guaranteed</li>
+</ul></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>Signal types and Default Actions</h2><ul>
+<li>Standard signals are numbered 1-31</li>
+<li>But the signal manual page has more than 31 listed</li>
+<li>Some names are synonyms, others are defined for source compatibility</li>
+</ul></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>Changing Signal dispositions</h2><ul>
+<li>Unix systems have two ways of changing the disposition of signal:</li>
+<li>sigactions()</li>
+<li>signal()</li>
+</ul></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>Signal handlers</h2><div class="cols"><div style="flex:1"><ul>
+<li>Also called signal catchers</li>
+<li>A function that is called when a specified signal is delivered to process</li>
+</ul></div><div style="flex:1"><img src="images/Lec12-ExitCodesAndSignals/10/image_1.png" alt="Signal handlers" loading="lazy"></div></div></section>
+<section class="slide" id="s11"><span class="num">11</span><h2>Designing signal handlers</h2><ul>
+<li>In general simple signal handlers are preferred</li>
+<li>As is the case for most things</li>
+<li>And prevents race conditions</li>
+<li>Two common designs:</li>
+<li>The signal handler sets a global flag and exits</li>
+<li>The signal handler performs some clean up</li>
+</ul></section>
+<section class="slide" id="s12"><span class="num">12</span><h2>Signals are not queued</h2><ul>
+<li>The delivery of a signal is blocked during the execution of its handler</li>
+<li>A signal can be generated and marked as pending and later delivered when the handler returns</li>
+<li>As signals are not queued, if multiple are generated they can become lost</li>
+</ul></section>
+<section class="slide" id="s13"><span class="num">13</span><h2>Reentrant and Non-reentrant functions</h2><ul>
+<li>Classic Unix programs had a single thread of execution</li>
+<li>In multithreaded programs there are multiple independent logic flows</li>
+<li>Reentrant functions can be safely simultaneously executed</li>
+<li>Non-reentrant functions rely on a global state or static data</li>
+</ul></section>
+<section class="slide" id="s14"><span class="num">14</span><h2>Async-Signal-Safe functions</h2><ul>
+<li>An async-signal-safe function is one that the implementation guarantees to be safe when called from a signal handler.</li>
+</ul></section>
+<section class="slide" id="s15"><span class="num">15</span><h2>Global Variables and the sig_atomic_t Data Type</h2><ul>
+<li>Issues aside, sometimes shared global states can be helpful</li>
+<li>This can be safe as long as the main program  correctly handles the possibility of signal handlers changing global state</li>
+</ul></section>
+<section class="slide" id="s16"><span class="num">16</span><h2>Go Signals</h2><ul>
+<li>Signals are an IPC tool offered by Unix</li>
+<li>They are integer values</li>
+<li>Applications can intercept signals, and send others</li>
+<li>Go normally handles some signals by terminating the application</li>
+<li>SIGHUP</li>
+<li>SIGINT</li>
+<li>SIGABRT</li>
+<li>Custom behavior can be accomplished by the signals package</li>
+</ul></section>
+<section class="slide" id="s17"><span class="num">17</span><h2>Graceful shutdowns</h2><div class="cols"><div style="flex:2"><ul>
+<li>An application shuts down gracefully when it waits for a task to finish and clears resources</li>
+<li>Signal handling can help accomplish this</li>
+<li>Gives time to release resources</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">func main() {
+	// Create a channel to receive OS signals
+	sigChan := make(chan os.Signal, 1)
+	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
+	log.Printf("Application started with PID %d\n", os.Getpid())
+	// Wait for a signal
+	sig := &lt;-sigChan
+	log.Printf("Received signal: %s. Shutting down gracefully...\n", sig)
+
+	// Perform any necessary cleanup here (e.g., close database connections, stop goroutines, etc.)
+
+	log.Println("Cleanup complete. Exiting.")
+}</code></pre></div></div></section></main></body></html>

@@ -1,0 +1,171 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec22-AlternativeIO slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec21-GoSynchronization.html">&larr; Lec21-GoSynchronization</a><a href="index.html">All lectures</a><a href="Lec23-CoordinationWithContext.html">Lec23-CoordinationWithContext &rarr;</a></nav><section class="slide title" id="s1"><h1>Alternative I/O Models</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>Overview</h2><ul>
+<li>By default, IO involves blocking</li>
+<li>Most programs operate on a single descriptor at a time, blocking until data is transferred</li>
+<li>Pipes, FIFOs and sockets all block</li>
+<li>Disk files have writes go toa kernel buffer</li>
+</ul></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>Overview</h2><ul>
+<li>There are a few possible alternative techniques to choose:</li>
+<li>select()/poll() system calls</li>
+<li>epoll()
+<ul>
+<li>A Linux specific API</li>
+</ul></li>
+<li>Different techniques have different pros and cons</li>
+</ul></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>Notifications</h2><div class="cols"><div style="flex:1"><ul>
+<li>File descriptors have two models of readiness notifications:</li>
+<li>Level-triggered</li>
+<li>Edge-triggered</li>
+</ul></div><div style="flex:1"><img src="images/Lec22-AlternativeIO/4/image_1.png" alt="Notifications" loading="lazy"></div></div></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>I/O Multiplexing</h2><ul>
+<li>IO Multiplexing allows the simultaneous monitoring on multiple file descriptors</li>
+<li>There are two system calls:</li>
+<li>select()</li>
+<li>poll()</li>
+<li>Both required by SUSv3</li>
+</ul></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>select() system call</h2><div class="cols"><div style="flex:1"><ul>
+<li>select():</li>
+<li>Blocks until one or more file descriptors in a monitored set is ready for IO</li>
+</ul></div><div style="flex:1"><img src="images/Lec22-AlternativeIO/6/image_1.png" alt="select() system call" loading="lazy"></div></div></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>poll() system call</h2><div class="cols"><div style="flex:1"><ul>
+<li>poll():</li>
+<li>Similar to select()</li>
+<li>Difference in how the file descriptors are specified</li>
+</ul></div><div style="flex:1"><img src="images/Lec22-AlternativeIO/7/image_1.png" alt="poll() system call" loading="lazy"></div></div></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>When is a file descriptor ready?</h2><div class="cols"><div style="flex:1"><ul>
+<li>Using select() or poll() requires knowing the conditions for an FD being ready</li>
+<li>SUSv3 says:</li>
+<li>A file descriptor is ready to be called if a call to an IO function would not block, regardless of if the function would transfer data</li>
+</ul></div><div style="flex:1"><img src="images/Lec22-AlternativeIO/8/image_1.png" alt="When is a file descriptor ready?" loading="lazy"></div></div></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>select() vs poll()</h2><ul>
+<li>Within the Linux kernel both use a set of kernel internal poll routines</li>
+<li>Different than the poll() system call</li>
+<li>These routine return the readiness of files</li>
+<li>There are differences in:</li>
+<li>The API</li>
+<li>Portability (historically at least)</li>
+<li>Performance</li>
+</ul></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>Issues with poll() and select()</h2><ul>
+<li>This are long standing and often used</li>
+<li>But there are some problems:</li>
+<li>The kernel must check all the FDs</li>
+<li>Each call includes passing a data structure</li>
+<li>After the call every returned element must be inspected</li>
+</ul></section>
+<section class="slide" id="s11"><span class="num">11</span><h2>Signal-driven IO</h2><ul>
+<li>With IO multiplexing processes make system calls (select() poll()) in order to check if IO is possible on a file descriptor</li>
+<li>Signal-driven IO is different</li>
+<li>A processes requests that the kernel notify it when IO is possible</li>
+</ul></section>
+<section class="slide" id="s12"><span class="num">12</span><h2>When is “IO possible” signaled?</h2><ul>
+<li>Different file types have signals generated at different points:</li>
+<li>Terminals and pseudoterminals
+<ul>
+<li>When new input is available</li>
+</ul></li>
+<li>Pipes and FIFOs
+<ul>
+<li>Reading when data is written or write end closes</li>
+<li>Writing when a read occurs or the read end is closed</li>
+</ul></li>
+<li>Sockets
+<ul>
+<li>For datagram sockets when a datagram arrives, or an error occurs</li>
+<li>Multiple cases for stream sockets</li>
+</ul></li>
+</ul></section>
+<section class="slide" id="s13"><span class="num">13</span><h2>Refining Signal-Driven IO</h2><div class="cols"><div style="flex:1"><ul>
+<li>Signal-Driven IO works well when there are a lot of FDs</li>
+<li>To  best use signal driven IO two steps are needed:</li>
+<li>Employ a linux specific fcntl() operation</li>
+<li>Specify the SA_SIGINFO flag in sigaction()</li>
+</ul></div><div style="flex:1"><img src="images/Lec22-AlternativeIO/13/image_1.png" alt="Refining Signal-Driven IO" loading="lazy"></div></div></section>
+<section class="slide" id="s14"><span class="num">14</span><h2>The epoll() API</h2><ul>
+<li>The linux epoll() (event poll) API is used to monitor file descriptors</li>
+<li>With advantages of:</li>
+<li>epoll() scales better than select() or poll()</li>
+<li>Permits either level-triggered or edge triggered notification</li>
+<li>epoll() has similar performance as signal-driven, but with advantages:</li>
+<li>Avoid signal handling complexities</li>
+<li>Greater flexibility</li>
+</ul></section>
+<section class="slide" id="s15"><span class="num">15</span><h2>Creating an epoll() instance</h2><div class="cols"><div style="flex:1"><ul>
+<li>Done with the epoll_create() system call</li>
+<li>The size argument specifies the number of file descriptors that are expected to be monitored</li>
+</ul></div><div style="flex:1"><img src="images/Lec22-AlternativeIO/15/image_1.png" alt="Creating an epoll() instance" loading="lazy"></div></div></section>
+<section class="slide" id="s16"><span class="num">16</span><h2>Modifying the epoll interest list</h2><div class="cols"><div style="flex:1"><ul>
+<li>The epoll_stl() system call modifies the interest list of th epoll instance referred to by the file descriptor epfd</li>
+</ul></div><div style="flex:1"><img src="images/Lec22-AlternativeIO/16/image_1.png" alt="Modifying the epoll interest list" loading="lazy"></div></div></section>
+<section class="slide" id="s17"><span class="num">17</span><h2>Waiting for events</h2><div class="cols"><div style="flex:1"><ul>
+<li>Done with the epoll_wait() system call</li>
+<li>Returns information about ready FDs</li>
+<li>The timeout argument determines blocking</li>
+</ul></div><div style="flex:1"><img src="images/Lec22-AlternativeIO/17/image_1.png" alt="Waiting for events" loading="lazy"><img src="images/Lec22-AlternativeIO/17/image_2.png" alt="Waiting for events" loading="lazy"></div></div></section>
+<section class="slide" id="s18"><span class="num">18</span><h2>epoll() subtleties and semantics</h2><ul>
+<li>When epoll_create() is used, the kernel makes a memory only i-node, and open file descriptors</li>
+<li>The interest list is associated with the open FD</li>
+<li>A duplicated epoll refers to the same epoll</li>
+</ul></section>
+<section class="slide" id="s19"><span class="num">19</span><h2>Performance of epoll() against multiplexing</h2><img src="images/Lec22-AlternativeIO/19/image_1.png" alt="Performance of epoll() against multiplexing" loading="lazy"></section>
+<section class="slide" id="s20"><span class="num">20</span><h2>Edge-Triggered notifications</h2><ul>
+<li>By default epoll provides  level-triggered notifications</li>
+<li>epoll tells us whether an IO operation can be performed on a file without blocking</li>
+<li>epoll API also allows for edge-triggered notification</li>
+<li>A call to epoll_wait() says if there has been IO activity</li>
+</ul></section>
+<section class="slide" id="s21"><span class="num">21</span><h2>Waiting on signals and file descriptors</h2><ul>
+<li>Sometimes processes need to wait on IO readiness, or the delivery of a signal</li>
+<li>The naive approach is to establish a signal handler, then call select</li>
+<li>Without careful planning race conditions can occur</li>
+</ul></section>
+<section class="slide" id="s22"><span class="num">22</span><h2>The pselect() system call</h2><div class="cols"><div style="flex:1"><ul>
+<li>pselect() is similar to the select() system call</li>
+<li>The main semantic difference is an additional programming argument</li>
+<li>We have two other system calls as well:</li>
+<li>ppoll()
+<ul>
+<li>What pselect() is to select() but for poll()</li>
+</ul></li>
+<li>epoll_pwat()
+<ul>
+<li>An analogous extension for epoll_wait()</li>
+</ul></li>
+</ul></div><div style="flex:1"><img src="images/Lec22-AlternativeIO/22/image_1.png" alt="The pselect() system call" loading="lazy"></div></div></section>
+<section class="slide" id="s23"><span class="num">23</span><h2>The self-pipe trick</h2><ul>
+<li>pselect() isn’t widely implemented. So, instead one can:</li>
+<li>Create a pipe</li>
+<li>Add the read end to the select call</li>
+<li>Install a handler for a signal of interest</li>
+<li>Place a select() in a loop</li>
+<li>On select() success determine if a signal arrived</li>
+<li>When a signal has arrived, read all bytes in a pipe</li>
+</ul></section></main></body></html>

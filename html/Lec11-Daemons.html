@@ -1,0 +1,109 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec11-Daemons slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec09-GoPTY.html">&larr; Lec09-GoPTY</a><a href="index.html">All lectures</a><a href="Lec12-ExitCodesAndSignals.html">Lec12-ExitCodesAndSignals &rarr;</a></nav><section class="slide title" id="s1"><h1>Daemons</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>Overview</h2><ul>
+<li>Daemons are processes</li>
+<li>Often have a name ending in d</li>
+<li>But processes that:</li>
+<li>Are long lived</li>
+<li>Runs in the background</li>
+<li>For specific tasks
+<ul>
+<li>cron</li>
+<li>sshd</li>
+<li>Httpd</li>
+<li>inetd</li>
+</ul></li>
+</ul></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>Creating a daemon</h2><ul>
+<li>General process:</li>
+<li>A fork() is performed</li>
+<li>The child calls setsid()</li>
+<li>No terminal is opened, no controlling terminal needed</li>
+<li>Clear the process umask</li>
+<li>Change the processes current working directory</li>
+<li>Close inherited file descriptors</li>
+<li>Opens /dev/null and makes descriptors refer to the device</li>
+</ul></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>Guidelines for writing a daemon</h2><ul>
+<li>Daemons terminate when a  system shuts down</li>
+<li>Daemons may be stopped by application specific scripts</li>
+<li>Or by receiving a SIGTERM signal</li>
+</ul></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>OS support</h2><ul>
+<li>In Unix systems a process is a daemon if it survives parent life cycles</li>
+<li>Recall for sessions and process groups:</li>
+<li>Process groups
+<ul>
+<li>A collection of processes that share signal handling</li>
+<li>First process is the group leader</li>
+</ul></li>
+<li>Sessions
+<ul>
+<li>A collection of process groups</li>
+</ul></li>
+</ul></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>OS support</h2><ul>
+<li>In the Go context we can think of the process to create a daemon as:</li>
+<li>Cleaning up the environment</li>
+<li>Creating a  fork</li>
+<li>Using the setsid system call</li>
+<li>Setting the dork’s cwd to the root directory</li>
+<li>Setting stdin to /dev/null</li>
+<li>Optionally forking again</li>
+</ul></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>Daemons in action</h2><img src="images/Lec11-Daemons/7/image_2.png" alt="Daemons in action" loading="lazy"><pre><code class="language-go">func runDaemon() {
+	for {
+		fmt.Printf("Daemon is running...\n")
+		time.Sleep(5 * time.Second)
+	}
+}
+
+func forkProcess() error {
+	cmd := exec.Command(os.Args[0], "daemon")
+	cmd.Stdout, cmd.Stderr, cmd.Dir = os.Stdout, os.Stderr, "/"
+	cmd.SysProcAttr = &amp;syscall.SysProcAttr{
+		Setsid: true, // Create new session (detach from terminal)
+	}
+	return cmd.Start()
+}
+
+func releaseProcess() error {
+	p, err := os.FindProcess(pid)
+	if err != nil {
+		return err
+	}
+	return p.Release()
+}</code></pre></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>Services</h2><ul>
+<li>The first process that lives from boot to shutdown is `init` or `init.d`</li>
+<li>Responsible for handling the other daemons</li>
+<li>Each linux distro has its own daemon control process</li>
+</ul></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>Creating service</h2><ul>
+<li>Some applications can handle their service file</li>
+<li>You can build a go program that spawns a  daemon living beyond the initial process’ life cycle</li>
+</ul></section></main></body></html>

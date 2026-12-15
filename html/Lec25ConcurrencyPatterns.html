@@ -1,0 +1,350 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec25ConcurrencyPatterns slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec24Filelocks.html">&larr; Lec24Filelocks</a><a href="index.html">All lectures</a><a href="Lec26IThoughtWeWereDoneWithProcesses.html">Lec26IThoughtWeWereDoneWithProcesses &rarr;</a></nav><section class="slide title" id="s1"><h1>Concurrency Patterns in Go</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>Generators</h2><div class="cols"><div style="flex:2"><ul>
+<li>A generator is a function that returns the next value of a sequence when called</li>
+<li>Allows lazy creation of values</li>
+<li>Done in go by way of a:</li>
+<li>Interface</li>
+<li>Channel</li>
+<li>By not default not thread safe</li>
+<li>Can use atomics or channels</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">type genInt64 int64
+
+func (g *genInt64) Next() int64 {
+	return atomic.AddInt64((*int64)(g), 1)
+}</code></pre></div></div></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>Avoiding Leaks</h2><ul>
+<li>Its best to allow loops to end to avoid go routine leakage</li>
+<li>We have some issues:</li>
+<li>When a  routine hangs without returning the space in memory remains</li>
+<li>If a file remains open it can block other processes</li>
+<li>Context helps solve this</li>
+</ul></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>Sequencing with a pipeline</h2><ul>
+<li>A pipeline is a way of structuring application flow</li>
+<li>Obtained by splitting execution into stages</li>
+<li>Communication can be done by way of:</li>
+<li>External, network connections or a file</li>
+<li>Internal, like channels</li>
+<li>The first stage is often called a producer, the last is a consumer</li>
+</ul></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>Pipeline</h2><pre><code class="language-go">func stage(ctx context.Context, in &lt;-chan interface{}) &lt;-chan interface{} {
+	out := make(chan interface{})
+	go func() {
+		defer close(out) // always close out when this goroutine exits
+		for v := range in {
+			v = v.(int) + 1 // type-assert to int and increment
+			select {
+			case out &lt;- v: // forward the processed value downstream
+			case &lt;-ctx.Done(): // stop early if the pipeline is cancelled
+				return
+			}
+		}
+	}()
+	return out
+}</code></pre></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>Pipeline</h2><pre><code class="language-go">func sourceLine(ctx context.Context, r io.ReadCloser) &lt;-chan string {
+	ch := make(chan string)
+	go func() {
+		// Deferred cleanup: close the reader (releases any file handles) and
+		// close the channel (signals downstream that the source is exhausted).
+		defer func() { r.Close(); close(ch) }()
+
+		scnr := bufio.NewScanner(r) // Scanner splits input on newlines by default
+		for scnr.Scan() {
+			line := scnr.Text() // grab the current line without the trailing newline
+			select {
+			case ch &lt;- line: // send the line downstream
+			case &lt;-ctx.Done(): // abort if the context was cancelled
+				return
+			}
+		}
+	}()
+	return ch
+}</code></pre></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>Pipeline</h2><pre><code class="language-go">func textFilter(ctx context.Context, in &lt;-chan string, filter string) &lt;-chan string {
+	ch := make(chan string)
+	go func() {
+		defer close(ch) // signal printer that filtering is done
+		for line := range in {
+			if strings.Contains(line, filter) { // only pass lines that match
+				select {
+				case ch &lt;- line: // forward the matching line
+				case &lt;-ctx.Done(): // stop if cancelled
+					return
+				}
+			}
+		}
+	}()
+	return ch
+}</code></pre></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>Pipeline</h2><pre><code class="language-go">func printer(ctx context.Context, in &lt;-chan string, color int, highlight string, w io.Writer) {
+	const close = "\x1b[39m"              // reset-color escape sequence
+	open := fmt.Sprintf("\x1b[%dm", color) // color-on escape sequence built from `color`
+
+	for {
+		select {
+		case &lt;-ctx.Done(): // pipeline was cancelled — stop printing
+			return
+		case line, ok := &lt;-in:
+			if !ok {
+				// Channel was closed by textFilter — no more lines to print.
+				return
+			}
+
+			// Look for the highlight word in the line.
+			i := strings.Index(line, highlight)
+			if i &gt;= 0 {
+				// Print: text before match | colored match | text after match | newline
+				fmt.Fprint(w, line[:i], open, highlight, close, line[i+len(highlight):], "\n")
+			} else {
+				// Line passed the filter but highlight wasn't found — print as-is.
+				fmt.Fprintln(w, line)
+			}
+		}
+	}
+}</code></pre></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>Pipeline</h2><pre><code class="language-go">func main() {
+	var search string
+
+	// context.Background() is the root context with no cancellation or deadline.
+	// In a real app you might use context.WithCancel or context.WithTimeout here
+	// so the whole pipeline can be shut down (e.g. on Ctrl-C).
+	ctx := context.Background()
+
+	fmt.Print("Enter a search term: ")
+	fmt.Scanln(&amp;search)
+
+	// For demonstration, the "file" is a hard-coded multi-line string wrapped in
+	// io.NopCloser so it satisfies the io.ReadCloser interface that sourceLine expects.
+	lines := sourceLine(ctx, io.NopCloser(strings.NewReader(`This is a test.
+This line contains the word test.
+This line does not contain the word.
+Another test line.`)))
+
+	// Chain the stages together:
+	//   sourceLine → textFilter → printer
+	// Each stage runs in its own goroutine; channels connect them.
+	filtered := textFilter(ctx, lines, search)
+	printer(ctx, filtered, 31, search, os.Stdout) // 31 = red; blocks until pipeline is done
+}</code></pre></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>Muxing and demuxing</h2><ul>
+<li>With a pipeline in place we can add two concepts:</li>
+<li>Muxing</li>
+<li>Demuxing</li>
+</ul></section>
+<section class="slide" id="s11"><span class="num">11</span><h2>Fan-out</h2><ul>
+<li>Multiplexing is relatively straight forward</li>
+<li>The same channel needs to be passed to different stages</li>
+<li>Goroutines are competing for resources during the runtime schedule</li>
+<li>More than one goroutine can be used for a certain stage of a pipeline</li>
+</ul></section>
+<section class="slide" id="s12"><span class="num">12</span><h2>Fan-in</h2><ul>
+<li>Demuxing is more complicated</li>
+<li>It requires explicit synchronization</li>
+<li>Requires connecting multiple channels into one</li>
+<li>And closing the merge when all channels are done</li>
+</ul></section>
+<section class="slide" id="s13"><span class="num">13</span><h2>Producers and consumers</h2><div class="cols"><div style="flex:2"><ul>
+<li>Channels enable easy producer and consumer patterns</li>
+<li>Here we see a 1:1 example, pretty straight forward</li>
+<li>But channels can enable multiple on either side</li>
+<li>https://go.dev/play/p/hNgehu62kjv</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">func main() {
+	// one producer
+	var ch = make(chan int)
+	go func() {
+		for i := 0; i &lt; 100; i++ {
+			ch &lt;- i
+		}
+		close(ch)
+	}()
+	// one consumer
+	var done = make(chan struct{})
+	go func() {
+		for i := range ch {
+			fmt.Println(i)
+		}
+		close(done)
+	}()
+	&lt;-done
+}</code></pre></div></div></section>
+<section class="slide" id="s14"><span class="num">14</span><h2>Multiple producers</h2><div class="cols"><div style="flex:2"><ul>
+<li>Multiple producers share a single channel</li>
+<li>The issue is coordination on closure</li>
+<li>If you close a channel another routine may send to causes a panic</li>
+<li>Waitgroups can help</li>
+<li>https://go.dev/play/p/4DqWKntl6sS</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">func main() {
+	// three producer
+	var ch = make(chan string)
+	wg := sync.WaitGroup{}
+	wg.Add(3)
+	for i := 0; i &lt; 3; i++ {
+		go func(n int) {
+			for i := 0; i &lt; 100; i++ {
+				ch &lt;- fmt.Sprintln(n, i)
+			}
+			wg.Done()
+		}(i)
+	}
+	go func() {
+		wg.Wait()
+		close(ch)
+	}()
+	// one consumer
+	var done = make(chan struct{})
+	go func() {
+		for i := range ch {
+			fmt.Println(i)
+		}
+		close(done)
+	}()
+	&lt;-done
+}</code></pre></div></div></section>
+<section class="slide" id="s15"><span class="num">15</span><h2>Multiple consumers</h2><div class="cols"><div style="flex:2"><ul>
+<li>The pattern for multiple consumers is similar</li>
+<li>But also, way easier with less coordination!</li>
+<li>https://go.dev/play/p/_SWtw54ITFn</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">func main() {
+	// three consumers
+	wg := sync.WaitGroup{}
+	wg.Add(3)
+	var ch = make(chan string)
+
+	for i := 0; i &lt; 3; i++ {
+		go func(n int) {
+			for i := range ch {
+				fmt.Println(n, i)
+			}
+			wg.Done()
+		}(i)
+	}
+
+	// one producer
+	go func() {
+		for i := 0; i &lt; 10; i++ {
+			ch &lt;- fmt.Sprintln("prod-", i)
+		}
+		close(ch)
+	}()
+
+	wg.Wait()
+}</code></pre></div></div></section>
+<section class="slide" id="s16"><span class="num">16</span><h2>Multiple consumers and producers</h2><div class="cols"><div style="flex:1"><ul>
+<li>We can combine the previous two to have multiple consumers and producers</li>
+<li>Requires two wait groups</li>
+<li>(code in repo)</li>
+</ul></div><div style="flex:1"><img src="images/Lec25ConcurrencyPatterns/16/image_1.png" alt="Multiple consumers and producers" loading="lazy"></div></div></section>
+<section class="slide" id="s17"><span class="num">17</span><h2>Error groups</h2><div class="cols"><div style="flex:2"><ul>
+<li>sync.Waitgroup allows us to wait for simultaneous goroutines to finish</li>
+<li>Context allows us to have goroutines exit early</li>
+<li>errgroup can extend this pattern</li>
+<li>Allowing go routines to run as func() error concurrently</li>
+<li>Returning the first encountered error</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">func visitor(url string) func() error {
+	return func() (err error) {
+		s := time.Now()
+		defer func() {
+			log.Println(url, time.Since(s), err)
+		}()
+		var resp *http.Response
+		if resp, err := http.Get(url); err != nil {
+			return
+		}
+		return resp.Body.Close()
+	}
+}
+
+func main() {
+	eg := errgroup.Group{}
+	urls := []string{
+		"https://www.google.com",
+		"https://www.fake.invalid",
+		"https://go.dev",
+	}
+	for _, url := range urls {
+		eg.Go(visitor(url))
+	}
+	if err := eg.Wait(); err != nil {
+		fmt.Println("Error:", err)
+	} else {
+		fmt.Println("All visitors succeeded")
+	}
+
+}</code></pre></div></div></section>
+<section class="slide" id="s18"><span class="num">18</span><h2>Error group</h2><img src="images/Lec25ConcurrencyPatterns/18/image_3.png" alt="Error group" loading="lazy"><pre><code class="language-go">func sender(ctx context.Context, ch chan&lt;- string, n int) func() error {
+	return func() (err error) {
+		for i := 0; ; i++ {
+			if rand.Intn(100) == 42 {
+				//I'll be honest, VSCode autocompleted the joke and made it better
+				return errors.New("The Answer to the Ultimate Question of Life, The Universe, and Everything is 42. But this sender is tired of sending it.")
+			}
+			select {
+			case ch &lt;- fmt.Sprintf("Sender %d: %d", n, i):
+			case &lt;-ctx.Done():
+				return nil // Stop sending if the context is cancelled
+			}
+		}
+	}
+}</code></pre><pre><code class="language-go">func main() {
+	eg, egctx := errgroup.WithContext(context.Background())
+	ch := make(chan string)
+
+	for i := 0; i &lt; 10; i++ {
+		eg.Go(sender(egctx, ch, i))
+	}
+
+	tries := 0
+	go func() {
+		for s := range ch {
+			tries++
+			fmt.Println(s)
+		}
+	}()
+	if err := eg.Wait(); err != nil {
+		fmt.Println("Error:", err)
+		fmt.Printf("Senders *failed* after %d tries\n", tries)
+	} else {
+		fmt.Printf("All senders succeeded, took %d tries\n", tries)
+	}
+}</code></pre></section>
+<section class="slide" id="s19"><span class="num">19</span><h2>Leaky Bucket</h2><ul>
+<li>There’s a hole in your bucket…</li>
+<li>Really this is a way to do rate limitation</li>
+<li>Can “fill the bucket at a rate to not overflow it, but allowing the holes to leak”</li>
+<li>The bucket is defined by:</li>
+<li>Rate</li>
+<li>Capacity</li>
+</ul></section>
+<section class="slide" id="s20"><span class="num">20</span><h2>Sequencing</h2><ul>
+<li>Sometimes goroutines may need to wait their turn before sending something</li>
+<li>Like a turn based application</li>
+<li>Sequencing enforces a round structure:</li>
+<li>Every goroutine sends once per round</li>
+<li>Cannot send again until all others have sent</li>
+</ul></section></main></body></html>

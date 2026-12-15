@@ -1,0 +1,119 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec19-Synchronization slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec18-GoroutinesandChannels.html">&larr; Lec18-GoroutinesandChannels</a><a href="index.html">All lectures</a><a href="Lec20-POSIX-Semaphores.html">Lec20-POSIX-Semaphores &rarr;</a></nav><section class="slide title" id="s1"><h1>Synchronization</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>Mutexes, protecting shared variables</h2><ul>
+<li>Unix threads can share information via global variables</li>
+<li>But that sharing  comes at a cost, things must be protected so threads do not modify the same variables at the same time</li>
+<li>Critical section refers to a section of code that accesses shared resources</li>
+</ul></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>Statically allocated Mutexes (C/UNIX)</h2><ul>
+<li>Mutexes in the Unix world can be statically allocated at compile time</li>
+<li>Or dynamically allocated at runtime</li>
+<li>Mutexes cannot be copied and operated on</li>
+</ul></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>Locking and unlocking Mutexes</h2><ul>
+<li>After initialization mutexes are unlocked</li>
+<li>Mutexes must be  locked when accessing a shared resource</li>
+<li>And unlocked when finished</li>
+<li>Only one thread can access the resource at a time, while locked threads seeking the lock are blocked</li>
+</ul></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>Mutex performance</h2><ul>
+<li>Mutex locks, unlocks do have a cost to them</li>
+<li>In real applications the work done within a mutex often outweighs the mutex locking/unlocking</li>
+</ul></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>Mutex deadlock</h2><ul>
+<li>Sometimes threads may need two or more shared resources</li>
+<li>Each would have a separate mutex</li>
+<li>This can cause deadlock, blocking multiple threads indefinitely</li>
+<li>Deadlock can be resolved by way of  a mutex hierarchy</li>
+<li>Or trying for the lock before backing off</li>
+</ul></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>Unix/C dynamic mutexes</h2><ul>
+<li>SUSv3 (Single Unix Specification) specifies that already initialized mutexes cannot be initialized again</li>
+</ul></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>Mutex Attributes and Types</h2><ul>
+<li>Some Mutex behaviors</li>
+<li>Single threads shouldn’t lock the same mutex twice</li>
+<li>Thread’</li>
+<li>S cannot unlock mutexes they don’t have the lock for</li>
+<li>A thread may not unlock an already locked mutex</li>
+<li>Based on SUSv3 defined mutex types:</li>
+<li>PTHREAD_MUTEX_NORMAL</li>
+<li>PTHREAD_MUTEX_ERRORCHECK</li>
+<li>PTHREAD_MUTEX_RECURSIVE</li>
+</ul></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>Condition variables</h2><ul>
+<li>Mutexes alone aren’t a silver bullet</li>
+<li>They control access to shared resources, but don’t control thread efficiency</li>
+<li>Control variables allow threads to inform other threads about state changes</li>
+<li>Allows threads to block until the receive such signals</li>
+</ul></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>Statically allocated conditional variables</h2><ul>
+<li>Conditional variables follow the same allocation pattern as mutexes</li>
+<li>According to SUSv3:</li>
+<li>Operating on copies is undefined</li>
+<li>Operations should always be performed on the original condition variable</li>
+</ul></section>
+<section class="slide" id="s11"><span class="num">11</span><h2>Signalling and waiting on condition variables</h2><ul>
+<li>Conditional variables have two principal operations:</li>
+<li>Signal
+<ul>
+<li>Notifies to one or more waiting threads a state has changed</li>
+</ul></li>
+<li>Wait
+<ul>
+<li>Wait is the means of blocking</li>
+</ul></li>
+<li>SUSv3 allows signalling before or after mutex unlocking</li>
+</ul></section>
+<section class="slide" id="s12"><span class="num">12</span><h2>Testing a signal variables predicate</h2><ul>
+<li>Each conditional variable has an associated predicate</li>
+<li>A condition on shared variables that the waiting thread cares about</li>
+<li>Assumptions cannot be made about the state of a predicate because:</li>
+<li>Other threads may be awoken first</li>
+<li>Designing for “loose: predicates may be more simple</li>
+<li>Spurious wakeups mare occur</li>
+</ul></section>
+<section class="slide" id="s13"><span class="num">13</span><h2>Joining any terminated threads</h2><ul>
+<li>Specific named threads can be easily joined</li>
+<li>Conditional variables can be used to bridge the gap and account for unnamed threads</li>
+<li>Done by maintaining a shared state tracking each thread’s life cycle</li>
+</ul></section>
+<section class="slide" id="s14"><span class="num">14</span><h2>Dynamically allocated creation variables</h2><ul>
+<li>Follow the same rules are mutexes</li>
+<li>Required in the situations of:</li>
+<li>Conditional variable is dynamically allocated on the heap</li>
+<li>An automatic variable on the stack</li>
+<li>A statically allocated conditional variable needs non-default attributes</li>
+</ul></section>
+<section class="slide" id="s15"><span class="num">15</span><h2>Thread cancellation</h2><ul>
+<li>Threads can have  cancellation requests sent to them</li>
+<li>What actually happens is dependant on the thread’s cancellation state and type</li>
+</ul></section>
+<section class="slide" id="s16"><span class="num">16</span><h2>Cancellation points</h2><div class="cols"><div style="flex:1"><ul>
+<li>Cancellation occurs when a  thread reaches a cancellation point</li>
+<li>SUSv3 has functions that must be cancellation points</li>
+</ul></div><div style="flex:1"><img src="images/Lec19-Synchronization/16/image_1.png" alt="Cancellation points" loading="lazy"></div></div></section></main></body></html>

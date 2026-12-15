@@ -1,0 +1,133 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec04-MoreFileSystems slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec03-WorkingWithFileSystem.html">&larr; Lec03-WorkingWithFileSystem</a><a href="index.html">All lectures</a><a href="Lec05-AreWeTiredOfFilesYet.html">Lec05-AreWeTiredOfFilesYet &rarr;</a></nav><section class="slide title" id="s1"><h1>File Systems</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>Topics</h2><ul>
+<li>Really just a deep dive on files and filesystems</li>
+</ul></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>Devices</h2><ul>
+<li>Devices are represented by files</li>
+<li>The kernel has devices drivers which handle I/O requests for the device</li>
+<li>Really a device driver is just a unit of kernel code that implements operations</li>
+<li>The driver API is fixed and corresponds with system calls</li>
+</ul></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>Devices</h2><ul>
+<li>Devices can be divided into two camps:</li>
+<li>Character devices</li>
+<li>Block devices</li>
+</ul></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>Disks and partitions</h2><ul>
+<li>Regular files and directories reside on disk</li>
+<li>Formally hard-drives</li>
+<li>Now also SSDs</li>
+<li>Hard-drives consist of one or more platters rotating at high speeds</li>
+<li>Reads and writes have a time cost to them</li>
+</ul></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>Disks and partitions</h2><ul>
+<li>Disks are divided into one or more non overlapping partitions</li>
+<li>Partitions are treated as separate devices</li>
+<li>Partitions typically contain:</li>
+<li>A file system</li>
+<li>A data area</li>
+<li>A swap area</li>
+</ul></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>Filesystems</h2><ul>
+<li>An organized collection of regular files and directories</li>
+<li>Can use the mkfs command to make one!</li>
+<li>Linux supports a lot of filesystems:</li>
+<li>Ext2</li>
+<li>Various native Linux systems</li>
+<li>Microsoft FAT, FAT32, NTFS</li>
+<li>HFS</li>
+<li>Etc</li>
+</ul></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>Filesystems</h2><div class="cols"><div style="flex:1"><ul>
+<li>ext2 was the most used Linux file system, though has seen recent decline</li>
+<li>Logical blocks are the basic unit for allocating space in a file system</li>
+</ul></div><div style="flex:1"><img src="images/Lec04-MoreFileSystems/8/image_1.png" alt="Filesystems" loading="lazy"></div></div></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>i-nodes</h2><ul>
+<li>Short for index node</li>
+<li>A file systems i-node table contains an i-node for each file</li>
+<li>Identified numerically by sequential location</li>
+<li>i-nodes contain:</li>
+<li>File type</li>
+<li>Owner</li>
+<li>Group</li>
+<li>Access permissions</li>
+<li>Timestamps</li>
+<li>Number of hardlinks</li>
+<li>Size in bytes</li>
+<li>Pointers to the data blocks</li>
+</ul></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>i-nodes</h2><div class="cols"><div style="flex:1"><ul>
+<li>ext2 doesn’t store data blocks of a file contiguously, or sequentially</li>
+<li>Kernels maintain a set of points in i-nodes to locate file data</li>
+<li>i-nodes stored in i-node tables</li>
+<li>Table created when filesystem is formatted</li>
+</ul></div><div style="flex:1"><img src="images/Lec04-MoreFileSystems/10/image_1.png" alt="i-nodes" loading="lazy"></div></div></section>
+<section class="slide" id="s11"><span class="num">11</span><h2>i-nodes</h2><div class="cols"><div style="flex:1"><ul>
+<li>i-nodes store 15 pointers</li>
+<li>12 point to the file location in the filesystem</li>
+<li>The next points to a block of pointers</li>
+<li>The 14th is a double indirect pointer</li>
+<li>Allows large files to be stored</li>
+</ul></div><div style="flex:1"><img src="images/Lec04-MoreFileSystems/11/image_1.png" alt="i-nodes" loading="lazy"></div></div></section>
+<section class="slide" id="s12"><span class="num">12</span><h2>The Virtual File System</h2><div class="cols"><div style="flex:1"><ul>
+<li>Different filesystems differ in implementation</li>
+<li>Differences can include how blocks are allocated and directories organized</li>
+<li>Would cause issues if programs had to adapt to everyone</li>
+</ul></div><div style="flex:1"><img src="images/Lec04-MoreFileSystems/12/image_1.png" alt="The Virtual File System" loading="lazy"></div></div></section>
+<section class="slide" id="s13"><span class="num">13</span><h2>Journaling Filesystems</h2><ul>
+<li>ext2 is a traditional UNIX filesystem, with legacy drawbacks</li>
+<li>Journaling systems eliminate lengthy consistency checks</li>
+<li>Improve efficiency after crashes or power failures</li>
+</ul></section>
+<section class="slide" id="s14"><span class="num">14</span><h2>Journaling Filesystems</h2><ul>
+<li>Journaling filesystems log all metadata updates to a journal</li>
+<li>The logs can be used to recover</li>
+<li>Systems include:</li>
+<li>Reiserfs</li>
+<li>ext3</li>
+<li>JFS</li>
+<li>XFS</li>
+<li>ext4</li>
+</ul></section>
+<section class="slide" id="s15"><span class="num">15</span><h2>Single Directory Hierarchy and Mount Point</h2><div class="cols"><div style="flex:1"><ul>
+<li>All files reside under a single directory tree</li>
+<li>The root directory!</li>
+</ul></div><div style="flex:1"><img src="images/Lec04-MoreFileSystems/15/image_1.png" alt="Single Directory Hierarchy and Mount Point" loading="lazy"></div></div></section>
+<section class="slide" id="s16"><span class="num">16</span><h2>Mounting and Unmounting File Systems</h2><ul>
+<li>Based on two system calls:</li>
+<li>mount()</li>
+<li>umount()</li>
+<li>Most UNIX implementations provide versions of these</li>
+</ul></section>
+<section class="slide" id="s17"><span class="num">17</span><h2>Mounting a filesystem</h2><div class="cols"><div style="flex:1"><ul>
+<li>mount() mounts a filesystem on the device specified by source under the directory specified by the target</li>
+</ul></div><div style="flex:1"><img src="images/Lec04-MoreFileSystems/17/image_1.png" alt="Mounting a filesystem" loading="lazy"><img src="images/Lec04-MoreFileSystems/17/image_2.png" alt="Mounting a filesystem" loading="lazy"></div></div></section>
+<section class="slide" id="s18"><span class="num">18</span><h2>Unmounting a File System: umount() and umount2()</h2><div class="cols"><div style="flex:1"><ul>
+<li>umount() system call unmounts a filesystem</li>
+<li>Busy file systems can’t be unmounted</li>
+</ul></div><div style="flex:1"><img src="images/Lec04-MoreFileSystems/18/image_1.png" alt="Unmounting a File System: umount() and umount2()" loading="lazy"></div></div></section></main></body></html>

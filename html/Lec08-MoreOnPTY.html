@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec08-MoreOnPTY slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec07-Processes-part1.html">&larr; Lec07-Processes-part1</a><a href="index.html">All lectures</a><a href="Lec09-GoPTY.html">Lec09-GoPTY &rarr;</a></nav><section class="slide title" id="s1"><h1>Pseudo-Terminals</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>Terminal Attributes</h2><div class="cols"><div style="flex:1"><ul>
+<li>Terminal behavior can be controlled and modified</li>
+<li>Terminals have a set of attributes</li>
+</ul></div><div style="flex:1"><img src="images/Lec08-MoreOnPTY/2/image_1.png" alt="Terminal Attributes" loading="lazy"></div></div></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>The stty Command</h2><div class="cols"><div style="flex:1"><ul>
+<li>stty is the terminal command to get and set terminal attributes</li>
+</ul></div><div style="flex:1"><img src="images/Lec08-MoreOnPTY/3/image_1.png" alt="The stty Command" loading="lazy"></div></div></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>Terminal Special Characters</h2><div class="cols"><div style="flex:1"><ul>
+<li>These are special characters interpreted by the terminal driver</li>
+<li>Processed before the input reaches the program</li>
+</ul></div><div style="flex:1"><img src="images/Lec08-MoreOnPTY/4/image_1.png" alt="Terminal Special Characters" loading="lazy"></div></div></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>Terminal Flags</h2><ul>
+<li>Flags are configuration bits that control how the terminal driver processes output</li>
+<li>Do not determine what programs do</li>
+<li>Control the terminos structure</li>
+</ul></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>Terminal I/O modes</h2><ul>
+<li>The terminal driver can handle input in either:</li>
+<li>Canonical mode</li>
+<li>Noncanonical mode</li>
+</ul></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>Canonical mode</h2><ul>
+<li>The default terminal behavior:</li>
+<li>Input gathered into lines</li>
+<li>Line editing is enabled</li>
+</ul></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>Noncanonical mode</h2><ul>
+<li>Enables applications like vi to read characters from terminals without the user supplying a line delimiter</li>
+<li>Noncanonical mode enables this</li>
+</ul></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>Cooked, Cbreak, And Raw modes</h2><div class="cols"><div style="flex:1"><ul>
+<li>Introduced in the terminal driver of the 7th Edition of Unix:</li>
+<li>Cooked</li>
+<li>Cbreak</li>
+<li>Raw</li>
+</ul></div><div style="flex:1"><img src="images/Lec08-MoreOnPTY/9/image_1.png" alt="Cooked, Cbreak, And Raw modes" loading="lazy"></div></div></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>Opening a master</h2><ul>
+<li>The first step in opening a PTY</li>
+<li>Effectively asking the kernel to allocate a new controlled terminal endpoint for an interactive session</li>
+<li>Most programs performs steps in the same way</li>
+</ul></section>
+<section class="slide" id="s11"><span class="num">11</span><h2>Connecting a process to a  pseudoterminal</h2><ul>
+<li>Processes can connect to pseudoterminals</li>
+<li>Processes don’t *use* pseudoterminals</li>
+<li>Instead theta re attached to the slave side and inherit terminal semantics</li>
+</ul></section>
+<section class="slide" id="s12"><span class="num">12</span><h2>Pseudoterminal I/O</h2><ul>
+<li>A pseudoterminal pair is *similar* to a bidirectional pipe</li>
+<li>Things written on master appear as input to the slave</li>
+<li>Things written on the slave appear as input to the master</li>
+<li>The difference between pipe however is that the slave side operates like a terminal device</li>
+</ul></section>
+<section class="slide" id="s13"><span class="num">13</span><h2>Implementing script(1)</h2><div class="cols"><div style="flex:1"><ul>
+<li>About the script(1) program:</li>
+<li>Starts new shell sessions</li>
+<li>Records all input and output from the session to a file</li>
+</ul></div><div style="flex:1"><img src="images/Lec08-MoreOnPTY/13/image_1.png" alt="Implementing script(1)" loading="lazy"></div></div></section></main></body></html>

@@ -1,0 +1,136 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec28MiscUnixConcepts slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec27GoReflection.html">&larr; Lec27GoReflection</a><a href="index.html">All lectures</a><a href="Lec29UsingCGO.html">Lec29UsingCGO &rarr;</a></nav><section class="slide title" id="s1"><h1>Misc Unix Concepts</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>36 Process Resources</h2></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>Process Resource Usage</h2><div class="cols"><div style="flex:1"><ul>
+<li>The getrusage() system call retrieves statistics about various system resources used by the calling process and all of its children</li>
+<li>The who argument  specifies about whom the stats should be retrieved</li>
+<li>RUSAGE_SELF, the calling process</li>
+<li>RUSAGE_CHILDREN all terminated, waited on children</li>
+<li>RUSAGE_THREAD, the calling thread</li>
+</ul></div><div style="flex:1"><img src="images/Lec28MiscUnixConcepts/3/image_1.png" alt="Process Resource Usage" loading="lazy"></div></div></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>Process resource limits</h2><ul>
+<li>Each process has a set of resource limits</li>
+<li>Resource limits can be set in the shell with ulimit</li>
+<li>Limits will be inherited by processes created by the shell</li>
+<li>Typically limits are enforced for privileged and unprivileged processes</li>
+<li>The getrlimit() and setrlimit() system calls allow a process to retrieve and modify its limits</li>
+<li>36.2 Outlines specific resource limits</li>
+</ul></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>49 Memory Mappings</h2></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>Overview</h2><ul>
+<li>mmap() is a system call that creates a new memory mapping in the virtual processes address space</li>
+<li>Two basic mapping types:</li>
+<li>File mapping</li>
+<li>Anonymous mapping</li>
+<li>Mappings can be shared, occurring in one of two ways:</li>
+<li>Map the same memory region</li>
+<li>Child process inheritance</li>
+</ul></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>Overview</h2><div class="cols"><div style="flex:1"><ul>
+<li>When two processes share the same pages, they can potentially see changes from the other process</li>
+<li>It depends on if the mapping is:</li>
+<li>Private</li>
+<li>Shared</li>
+<li>Which can combine in four ways:</li>
+<li>Private file mappings</li>
+<li>Private anonymous mappings</li>
+<li>Shared file mapping</li>
+<li>Shared anonymous mapping</li>
+</ul></div><div style="flex:1"><img src="images/Lec28MiscUnixConcepts/7/image_1.png" alt="Overview" loading="lazy"></div></div></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>Creating a mapping</h2><div class="cols"><div style="flex:1"><ul>
+<li>mmap() creates a new mapping in the calling processes virtual space</li>
+<li>Accessible via unix.Mmap() from https://pkg.go.dev/golang.org/x/sys/unix</li>
+<li>Addr indicates the virtual address space</li>
+<li>Length the size of the map in bytes</li>
+<li>Flags a bit mask operation</li>
+<li>fd and offset are used for file mappings</li>
+</ul></div><div style="flex:1"><img src="images/Lec28MiscUnixConcepts/8/image_1.png" alt="Creating a mapping" loading="lazy"></div></div></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>Unmapping a mapped region</h2><div class="cols"><div style="flex:1"><ul>
+<li>The munmap() system call removes  mapping from the calling process’ virtual address space</li>
+</ul></div><div style="flex:1"><img src="images/Lec28MiscUnixConcepts/9/image_1.png" alt="Unmapping a mapped region" loading="lazy"></div></div></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>File mappings</h2><ul>
+<li>Creating a file mapping involves two steps:</li>
+<li>Obtain an fd</li>
+<li>Pass that fd to mmap()</li>
+</ul></section>
+<section class="slide" id="s11"><span class="num">11</span><h2>Private file mappings</h2><div class="cols"><div style="flex:1"><ul>
+<li>The two most common uses of private file mappings are:</li>
+<li>Allow processes to share read-only text segments</li>
+<li>Map initialized data segment of an executable or shared library</li>
+</ul></div><div style="flex:1"><img src="images/Lec28MiscUnixConcepts/11/image_1.png" alt="Private file mappings" loading="lazy"></div></div></section>
+<section class="slide" id="s12"><span class="num">12</span><h2>Shared file mappings</h2><div class="cols"><div style="flex:1"><ul>
+<li>When multiple processes create shared mappings they share the same physical pages of memory</li>
+<li>Any changes are carried through the file</li>
+<li>Shared file mappings help enable:</li>
+<li>Memory-mapped I/O</li>
+<li>IPC</li>
+</ul></div><div style="flex:1"><img src="images/Lec28MiscUnixConcepts/12/image_1.png" alt="Shared file mappings" loading="lazy"></div></div></section>
+<section class="slide" id="s13"><span class="num">13</span><h2>Boundary cases</h2><div class="cols"><div style="flex:1"><ul>
+<li>Often a mapping is a multiple of a system page size</li>
+<li>Sometimes the mapping falls outside of boundaries</li>
+<li>The mapping amy not be a multiple of the page size</li>
+<li>The mapping extends beyond the end of an underlying file</li>
+</ul></div><div style="flex:1"><img src="images/Lec28MiscUnixConcepts/13/image_1.png" alt="Boundary cases" loading="lazy"><img src="images/Lec28MiscUnixConcepts/13/image_2.png" alt="Boundary cases" loading="lazy"></div></div></section>
+<section class="slide" id="s14"><span class="num">14</span><h2>Memory protection and file access mode interaction</h2><ul>
+<li>How does the mmap() prot argument and the mode in which a file is opened interact?</li>
+<li>Effectively the bits have to be compatible with the mode</li>
+<li>The kernel will enforce the mapping at creation time</li>
+</ul></section>
+<section class="slide" id="s15"><span class="num">15</span><h2>Synchronizing a mapped region</h2><div class="cols"><div style="flex:1"><ul>
+<li>The kernel will automatically propagate modifications of a sharded mapping through underlying files</li>
+<li>But, the msync() system call will give an application explicit control over when synchronization occurs</li>
+</ul></div><div style="flex:1"><img src="images/Lec28MiscUnixConcepts/15/image_1.png" alt="Synchronizing a mapped region" loading="lazy"></div></div></section>
+<section class="slide" id="s16"><span class="num">16</span><h2>Anonymous mappings</h2><ul>
+<li>Anonymous mappings don’t have underlying files</li>
+<li>ON linux there are two ways to create anonymous mappings:</li>
+<li>Specifying a MAP_ANONYMOUS flag</li>
+<li>Use a file descriptor for /dev/zero</li>
+<li>A MAP_PRIVATE anonymous mappings are used to allocate blocks of process-private memory initialized to 0</li>
+<li>A  MAP_SHARED anonymous mapping allows related processes to share a region of memory</li>
+</ul></section>
+<section class="slide" id="s17"><span class="num">17</span><h2>Virtual Memory Operations</h2></section>
+<section class="slide" id="s18"><span class="num">18</span><h2>Changing memory protection</h2><div class="cols"><div style="flex:1"><ul>
+<li>The mprotect() system call changes the protection on the virtual memory pages in a range</li>
+<li>Can change the protection for a region originally set in mmap()</li>
+</ul></div><div style="flex:1"><img src="images/Lec28MiscUnixConcepts/18/image_1.png" alt="Changing memory protection" loading="lazy"></div></div></section>
+<section class="slide" id="s19"><span class="num">19</span><h2>Memory locking</h2><ul>
+<li>Sometimes it is helpful to lock part of or all of a processes memory</li>
+<li>It can aid in performance, things like access to locked pages will never be delayed by a page fault</li>
+<li>It also aids in security, if memory pages contain sensitive information</li>
+<li>mlock() is the system call to lock all of the pages of the calling process’ virtual address space based on an address and length</li>
+<li>munlock() unlocks it</li>
+</ul></section>
+<section class="slide" id="s20"><span class="num">20</span><h2>Determining memory residence</h2><div class="cols"><div style="flex:1"><ul>
+<li>The mincore() system call is the complement of locking</li>
+<li>It reports which pages in a virtual address space are currently in RAM</li>
+<li>SUSv3 doesn’t specify mincore(), so adherence varies</li>
+</ul></div><div style="flex:1"><img src="images/Lec28MiscUnixConcepts/20/image_1.png" alt="Determining memory residence" loading="lazy"></div></div></section>
+<section class="slide" id="s21"><span class="num">21</span><h2>Advising future memory usage patterns</h2><div class="cols"><div style="flex:1"><ul>
+<li>madvise() is a system call used to improve performance</li>
+<li>It informs the kernel about the calling process’ likely usage of the pages in the range starting at addr</li>
+<li>Exposed in Go via unix.Madvise()</li>
+</ul></div><div style="flex:1"><img src="images/Lec28MiscUnixConcepts/21/image_1.png" alt="Advising future memory usage patterns" loading="lazy"></div></div></section></main></body></html>

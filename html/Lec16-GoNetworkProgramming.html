@@ -1,0 +1,178 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec16-GoNetworkProgramming slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec15-SocketsTwo.html">&larr; Lec15-SocketsTwo</a><a href="index.html">All lectures</a><a href="Lec17-InternetDomainSockets.html">Lec17-InternetDomainSockets &rarr;</a></nav><section class="slide title" id="s1"><h1>Network Programming in Go</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>Network programming</h2><ul>
+<li>Enabling applications to communicate with other programs across the internet</li>
+<li>And socket-level communication from the Go perspective</li>
+<li>Topics:</li>
+<li>Networking</li>
+<li>Socket programming</li>
+<li>Web servers</li>
+</ul></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>OSI Model</h2><ul>
+<li>The Open Systems Interconnect, defines a standard of communication</li>
+<li>Split into 7 layers, the first 3 are  known as the media layers and the last 4 the host layers</li>
+<li>The physical layer</li>
+<li>Data link layer</li>
+<li>Network layer</li>
+<li>Transport layer</li>
+<li>Session layer</li>
+<li>Presentation layer</li>
+<li>Application layer</li>
+</ul></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>TCP-IP Internet protocol suite</h2><ul>
+<li>The Transmission Control Protocol/Internet Protocol</li>
+<li>Broken into 4 layers and widely adopted:</li>
+<li>Link layer</li>
+<li>Internet layer</li>
+<li>Transport layer</li>
+<li>Application layer</li>
+</ul></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>Socket programming</h2><ul>
+<li>Go’s standard library enables easy  interaction with the transport layer</li>
+<li>Can use both TCP and UDP conenctions</li>
+</ul></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>Network package</h2><ul>
+<li>The tools needed to create and handle TCP connections are in `net`</li>
+<li>The main interface is `con`</li>
+<li>Four implementations:</li>
+<li>IPConn</li>
+<li>TCPConn</li>
+<li>UDPConn</li>
+<li>UnixCon</li>
+</ul></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>TCP Connections</h2><ul>
+<li>The TCP protocol is the most used on the internet</li>
+<li>Enables ordered  byte delivery</li>
+<li>A connection is created with net.Dial, which can accept different networks</li>
+<li>tcp, tcp4 (IPv4), tcp6 (IPv6)</li>
+<li>udp, udp4 (IPv4), udp6 (IPv6)</li>
+<li>ip, ip4, ip6</li>
+<li>Unix (socket stream), unixgram (socket datagram), unixpacket (socket packet)</li>
+</ul></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>UDP Connections</h2><ul>
+<li>Low latency and speed over reliability</li>
+<li>Many applications:</li>
+<li>VoIP</li>
+<li>Gaming</li>
+<li>Media Streaming</li>
+</ul></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>Encoding and checksum</h2><img src="images/Lec16-GoNetworkProgramming/9/image_1.png" alt="Encoding and checksum" loading="lazy"></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>Web servers</h2><ul>
+<li>Who needs Nodejs when you have Go!</li>
+<li>Go can be used to create webservers</li>
+<li>Really a web server is software that serves content with the HTTP protocol over TCP/IP</li>
+<li>Common server cases include:</li>
+<li>Serving static files</li>
+<li>Exposing a web app</li>
+<li>Exposing a web API</li>
+</ul></section>
+<section class="slide" id="s11"><span class="num">11</span><h2>HTTP protocol</h2><div class="cols"><div style="flex:1"><ul>
+<li>HTTP is the cornerstone of the web</li>
+<li>Uniform Resource Locators (URLs) are unique identifiers for an HTTP request</li>
+<li>Common methods:</li>
+<li>GET</li>
+<li>HEAD</li>
+<li>POST</li>
+<li>PUT</li>
+<li>DELETE</li>
+<li>PATCH</li>
+</ul></div><div style="flex:1"><img src="images/Lec16-GoNetworkProgramming/11/image_1.png" alt="HTTP protocol" loading="lazy"></div></div></section>
+<section class="slide" id="s12"><span class="num">12</span><h2>HTTP/2 and Go</h2><ul>
+<li>HTTP/1.1 is the most common version historically</li>
+<li>Google wanted a faster versions starting in 2009</li>
+<li>Differences:</li>
+<li>It is binary</li>
+<li>Fully mutiplexed</li>
+<li>Header compression</li>
+<li>Servers can push responses</li>
+<li>Faster protocol negotiation</li>
+</ul></section>
+<section class="slide" id="s13"><span class="num">13</span><h2>Making a HTTP request</h2><pre><code class="language-go">resp, err := http.Get("http://example.com/")
+resp, err := client.Get("http://example.com/")
+...
+resp, err := http.Post("http://example.com/upload", "image/jpeg", &amp;buf)
+resp, err := client.Post("http://example.com/upload", "image/jpeg", &amp;buf)
+...
+values := url.Values{"key": {"Value"}, "id": {"123"}}
+resp, err := http.PostForm("http://example.com/form", values)
+resp, err := client.PostForm("http://example.com/form", values)</code></pre><pre><code class="language-go">func main() {
+	client := http.Client{Transport: logTripper{http.DefaultTransport}}
+	req, err := http.NewRequest("GET", "https://www.google.com/search?q=golang+net+h
+	if err != nil {
+		log.Fatal(err)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer resp.Body.Close()
+	log.Println("Status code:", resp.StatusCode)
+}</code></pre></section>
+<section class="slide" id="s14"><span class="num">14</span><h2>Simple server</h2><pre><code class="language-go">type customHandler int
+
+func (c *customHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	fmt.Fprintf(w, "%d", *c)
+	*c++
+}
+
+func main() {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/hello", func(w http.ResponseWriter, req *http.Request) {
+		fmt.Fprintln(w, "Hello, world!")
+	})
+	mux.HandleFunc("/bye", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, "Goodbye!")
+	})
+	mux.Handle("/custom", new(customHandler))
+
+	if err := http.ListenAndServe(":8080", mux); err != nil {
+		fmt.Println("Server error:", err)
+	}
+}</code></pre></section>
+<section class="slide" id="s15"><span class="num">15</span><h2>Serving a filesystem</h2><pre><code class="language-go">func main() {
+	dir := "."
+	s, err := os.Stat(dir)
+	if err != nil {
+		panic(err)
+	}
+	if !s.IsDir() {
+		panic("not a directory")
+	}
+	http.Handle("/", http.FileServer(http.Dir(dir)))
+	if err := http.ListenAndServe(":8080", nil); err != nil {
+		panic(err)
+	}
+}</code></pre></section>
+<section class="slide" id="s16"><span class="num">16</span><h2>HTTPS</h2><img src="images/Lec16-GoNetworkProgramming/16/image_1.png" alt="HTTPS" loading="lazy"><pre><code class="language-go">func main() {
+	http.HandleFunc("/hello", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "Hello!")
+	})
+	err := http.ListenAndServeTLS(":443", "server.crt", "server.key", nil)
+	if err != nil {
+		log.Fatal("ListenAndServe: ", err)
+	}
+}</code></pre></section></main></body></html>

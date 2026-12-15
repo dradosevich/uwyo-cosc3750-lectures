@@ -1,0 +1,291 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec27GoReflection slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec26IThoughtWeWereDoneWithProcesses.html">&larr; Lec26IThoughtWeWereDoneWithProcesses</a><a href="index.html">All lectures</a><a href="Lec28MiscUnixConcepts.html">Lec28MiscUnixConcepts &rarr;</a></nav><section class="slide title" id="s1"><h1>Using Reflection in Go</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>What is reflection</h2><ul>
+<li>Allows meta-programming</li>
+<li>Allowing applications to examine their own structure</li>
+<li>Helpful to analyze the types in an application at run time</li>
+<li>Helps overcome limitations</li>
+</ul></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>Assertions</h2><div class="cols"><div style="flex:2"><ul>
+<li>Assertions can check  to ensure types</li>
+<li>https://go.dev/play/p/BIba2ywkNF_j</li>
+<li>https://go.dev/play/p/bX2rnw5pRXJ</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">type Fooer interface {
+	Foo()
+}
+
+type Barer interface {
+	Bar()
+}
+
+type A int
+
+func (A) Foo() {}
+
+type B int
+
+func (B) Bar() {}
+func (B) Foo() {}
+
+func main() {
+	var a Fooer
+
+	a = A(0)
+	v, ok := a.(Barer)
+	fmt.Println(v, ok)
+
+	a = B(0)
+	v, ok = a.(Barer)
+	fmt.Println(v, ok)
+}</code></pre><pre><code class="language-go">package main
+
+import (
+	"fmt"
+)
+
+func main() {
+	var a interface{} = "hello"
+	s, ok := a.(string) // true
+	fmt.Println(s, ok)
+	i, ok := a.(int) // false
+	fmt.Println(i, ok)
+}</code></pre></div></div></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>Basic mechanics and methods</h2><div class="cols"><div style="flex:2"><ul>
+<li>The reflection package allows the type and value to be extracted from any package</li>
+<li>Can be done with:</li>
+<li>Using reflection.TypeOf</li>
+<li>reflection.ValueOf</li>
+<li>The reflect.Value type also carries information about the type</li>
+<li>https://go.dev/play/p/tmYuMc4AF1T</li>
+</ul></div><div style="flex:3"><img src="images/Lec27GoReflection/4/image_2.png" alt="Basic mechanics and methods" loading="lazy"><pre><code class="language-go">import (
+	"fmt"
+	"reflect"
+)
+
+func main() {
+	var a interface{} = int64(23)
+	fmt.Println(reflect.TypeOf(a).String())
+	// int64
+	fmt.Println(reflect.ValueOf(a).String())
+	// &lt;int64 Value&gt;
+	fmt.Println(reflect.ValueOf(a).Type().String())
+	// int64
+}</code></pre></div></div></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>Kind</h2><div class="cols"><div style="flex:2"><ul>
+<li>Another property of reflect.type</li>
+<li>An enumeration of basic types and generic complex types</li>
+<li>Kind and type are the same for built in types</li>
+<li>Differ for custom types</li>
+<li>https://go.dev/play/p/qjiouk88INn</li>
+</ul></div><div style="flex:3"><img src="images/Lec27GoReflection/5/image_2.png" alt="Kind" loading="lazy"><pre><code class="language-go">import (
+	"fmt"
+	"reflect"
+)
+
+func main() {
+	var a interface{}
+
+	a = "" // builtin string
+	t := reflect.TypeOf(a)
+	fmt.Println(t.String(), t.Kind())
+
+	type A string // custom type
+	a = A("")
+	t = reflect.TypeOf(a)
+	fmt.Println(t.String(), t.Kind())
+}</code></pre></div></div></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>Value to interface</h2><div class="cols"><div style="flex:2"><ul>
+<li>https://go.dev/play/p/1942Dhm5sap</li>
+</ul></div><div style="flex:3"><img src="images/Lec27GoReflection/6/image_2.png" alt="Value to interface" loading="lazy"><pre><code class="language-go">package main
+
+import (
+	"fmt"
+	"reflect"
+)
+
+func main() {
+	var a interface{} = int(12)
+	v := reflect.ValueOf(a)
+	fmt.Println(v.String())
+	fmt.Printf("%v", v.Interface())
+}</code></pre></div></div></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>Manipulating values</h2><div class="cols"><div style="flex:2"><ul>
+<li>https://go.dev/play/p/-X5JsBrlr4Q</li>
+<li>https://go.dev/play/p/wCTILSK1F1C</li>
+</ul></div><div style="flex:3"><img src="images/Lec27GoReflection/7/image_1.png" alt="Manipulating values" loading="lazy"><img src="images/Lec27GoReflection/7/image_2.png" alt="Manipulating values" loading="lazy"><pre><code class="language-go">func main() {
+	var a = int64(12)
+	v := reflect.ValueOf(&amp;a)
+	fmt.Println(v.String(), v.CanSet())
+	e := v.Elem()
+	fmt.Println(e.String(), e.CanSet())
+	e.SetInt(24)
+	fmt.Println(a)
+}</code></pre><pre><code class="language-go">func main() {
+	t := reflect.TypeOf(int64(100))
+	// zero value
+	fmt.Printf("%#v\n", reflect.Zero(t))
+	// pointer to int
+	fmt.Printf("%#v\n", reflect.New(t))
+}</code></pre></div></div></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>Data structures</h2><div class="cols"><div style="flex:2"><ul>
+<li>As far as changeability is concerned, structures work the same as basic types</li>
+<li>Need a reflection of the pointer</li>
+<li>Then the element can be accessed to change the value</li>
+<li>https://go.dev/play/p/mjb3gJw5CeA</li>
+</ul></div><div style="flex:3"><img src="images/Lec27GoReflection/8/image_2.png" alt="Data structures" loading="lazy"><pre><code class="language-go">func main() {
+	type X struct {
+		A, B int
+		c    string
+	}
+	var a = X{10, 100, "apple"}
+	fmt.Println(a)
+	e := reflect.ValueOf(&amp;a).Elem()
+	fmt.Println(e.String(), e.CanSet())
+	e.Set(reflect.ValueOf(X{1, 2, "banana"}))
+	fmt.Println(a)
+}</code></pre></div></div></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>Changing fields and using tags</h2><div class="cols"><div style="flex:2"><ul>
+<li>Individual fields can be modified with fields methods</li>
+<li>https://go.dev/play/p/z5slFkIU5UE</li>
+</ul></div><div style="flex:3"><img src="images/Lec27GoReflection/9/image_2.png" alt="Changing fields and using tags" loading="lazy"><pre><code class="language-go">func main() {
+	var a A
+	v := reflect.ValueOf(&amp;a)
+	func() {
+		// trying to get fields from ptr panics
+		defer func() {
+			log.Println("panic:", recover())
+		}()
+		log.Printf("%s", v.Field(1).String())
+	}()
+	v = v.Elem()
+	// changing fields by index
+	for i := 0; i &lt; 4; i++ {
+		f := v.Field(i)
+		if f.CanSet() &amp;&amp; f.Type().Kind() == reflect.Int {
+			f.SetInt(42)
+		}
+	}
+	// changing nested fields by index
+	v.FieldByIndex([]int{0, 1}).SetString("banana")
+
+	// getting fields by name
+	v.FieldByName("B").FieldByName("F").SetString("apple")
+
+	log.Printf("%+v", a)
+}</code></pre></div></div></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>Maps</h2><div class="cols"><div style="flex:2"><ul>
+<li>A map type allows one to get both value and key</li>
+<li>Done with the Key and Elem methods</li>
+<li>Values can be accessed in all the ways values are normally accessed</li>
+<li>https://go.dev/play/p/j__1jtgy-56</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">func main() {
+	maps := []interface{}{
+		make(map[string]struct{}),
+		make(map[int]rune),
+		make(map[float64][]byte),
+		make(map[int32]chan bool),
+		make(map[[2]string]interface{}),
+	}
+	for _, m := range maps {
+		t := reflect.TypeOf(m)
+		fmt.Printf("%s - k:%-10s v:%-10s\n", m, t.Key(), t.Elem())
+	}
+}</code></pre><pre class="output"><code>map[] - k:string     v:struct {}
+map[] - k:int        v:int32
+map[] - k:float64    v:[]uint8
+map[] - k:int32      v:chan bool
+map[] - k:[2]string  v:interface {}</code></pre></div></div></section>
+<section class="slide" id="s11"><span class="num">11</span><h2>Slices</h2><div class="cols"><div style="flex:2"><ul>
+<li>A slice allows one to retrieve the size with the Len methods</li>
+<li>And access elements with Index</li>
+<li>As you can get the address of the slice element, reflect.Value can be used to change the content of an element in the slice</li>
+<li>https://go.dev/play/p/onuIvWyQ7GY</li>
+</ul></div><div style="flex:3"><img src="images/Lec27GoReflection/11/image_2.png" alt="Slices" loading="lazy"><pre><code class="language-go">func main() {
+	m := []int64{10, 20, 100}
+	v := reflect.ValueOf(m)
+
+	for i := 0; i &lt; v.Len(); i++ {
+		v.Index(i).SetInt(v.Index(i).Interface().(int64) * 2)
+	}
+	fmt.Println(m)
+}</code></pre></div></div></section>
+<section class="slide" id="s12"><span class="num">12</span><h2>Functions</h2><div class="cols"><div style="flex:2"><ul>
+<li>reflect.Type has some methods that return information about functions</li>
+<li>NumIN</li>
+<li>IN</li>
+<li>IsVariadic</li>
+<li>NumOut</li>
+<li>Out</li>
+<li>https://go.dev/play/p/LAjjhw8Et60</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">func Foo() {}
+
+func Bar(a int, b string) {}
+
+func Baz(a int, b string) (int, error) { return 0, nil }
+
+func Qux(a int, b ...string) (int, error) { return 0, nil }
+
+func main() {
+	for _, f := range []interface{}{Foo, Bar, Baz, Qux} {
+		t := reflect.TypeOf(f)
+		name := runtime.FuncForPC(reflect.ValueOf(f).Pointer()).Name()
+		in := make([]reflect.Type, t.NumIn())
+		for i := range in {
+			in[i] = t.In(i)
+		}
+		out := make([]reflect.Type, t.NumOut())
+		for i := range out {
+			out[i] = t.Out(i)
+		}
+		fmt.Printf("%q %v %v %v\n", name, in, out, t.IsVariadic())
+	}
+}</code></pre></div></div></section>
+<section class="slide" id="s13"><span class="num">13</span><h2>Channels</h2><div class="cols"><div style="flex:2"><ul>
+<li>https://go.dev/play/p/_DgSYRIBkJA</li>
+</ul></div><div style="flex:3"><img src="images/Lec27GoReflection/13/image_2.png" alt="Channels" loading="lazy"><pre><code class="language-go">func main() {
+	v := reflect.ValueOf(make(chan string, 1))
+	fmt.Println("sending", v.TrySend(reflect.ValueOf("message"))) // true 1 1
+	branches := []reflect.SelectCase{
+		{Dir: reflect.SelectRecv, Chan: v, Send: reflect.Value{}},
+		{Dir: reflect.SelectSend, Chan: v, Send: reflect.ValueOf("send")},
+		{Dir: reflect.SelectDefault},
+	}
+
+	// send, receive and default
+	i, recv, closed := reflect.Select(branches)
+	fmt.Println("select", i, recv, closed)
+
+	v.Close()
+	// just default and receive
+	i, _, closed = reflect.Select(branches[:2])
+	fmt.Println("select", i, closed) // 1 false
+}</code></pre></div></div></section>
+<section class="slide" id="s14"><span class="num">14</span><h2>Wrap up</h2><ul>
+<li>Reflection allows code to be flexible</li>
+<li>And handles unknown data types</li>
+<li>This does have costs by way of complexity and performance</li>
+</ul></section></main></body></html>

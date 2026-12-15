@@ -1,0 +1,169 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec21-GoSynchronization slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec20-POSIX-Semaphores.html">&larr; Lec20-POSIX-Semaphores</a><a href="index.html">All lectures</a><a href="Lec22-AlternativeIO.html">Lec22-AlternativeIO &rarr;</a></nav><section class="slide title" id="s1"><h1>Go Synchronization</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>Synchronization with sync and atomic</h2><ul>
+<li>Topics:</li>
+<li>Lockers</li>
+<li>Wait groups</li>
+<li>The atomic package</li>
+<li>Other sync components</li>
+</ul></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>Synchronization primitives</h2><div class="cols"><div style="flex:2"><ul>
+<li>We have seen how channels can be used for synchronization and go routine communication</li>
+<li>There are other tools available in the sync package</li>
+<li>The most generic, Go has a locker interface</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">type Locker interface {
+	Lock()
+	Unlock()
+}</code></pre></div></div></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>Mutex</h2><div class="cols"><div style="flex:2"><ul>
+<li>The most simple implementation of locker is sync.Mutex</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">func main() {
+	var m sync.Mutex
+	done := make(chan struct{}, 10)
+	for i := 0; i &lt; cap(done); i++ {
+		go func(i int, l sync.Locker) {
+			l.Lock()
+			defer l.Unlock()
+			fmt.Println(i)
+			time.Sleep(time.Millisecond * 10)
+			done &lt;- struct{}{}
+		}(i, &amp;m)
+	}
+	for i := 0; i &lt; cap(done); i++ {
+		&lt;-done
+	}
+}</code></pre></div></div></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>RWMutex</h2><ul>
+<li>Race conditions are caused by concurrent writes</li>
+<li>sync.RWMutex is designed to support both reads and writes</li>
+<li>Mutex can be locked by a single write lock, or multiple read locks</li>
+</ul></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>Write starvation</h2><ul>
+<li>There is a problem with the RWMutex</li>
+<li>When reads keep coming the write can be unable to regain the lock, to write new things</li>
+<li>Can be overcome by using a standard Mutex, but then reads aren’t concurrent</li>
+</ul></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>Locking gotchas</h2><div class="cols"><div style="flex:2"><ul>
+<li>Remember defer statements? They’re great!</li>
+<li>Except when they aren’t, remember they execute when a function returns</li>
+<li>Not when a for loop iteration finishes</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">for condition {
+	mu.Lock()
+	defer mu.Unlock()
+	action()
+}</code></pre><pre><code class="language-go">for condition {
+	func() {
+		mu.Lock()
+		defer mu.Unlock()
+		action()
+	}()
+}</code></pre><pre><code class="language-go">for condition {
+	mu.Lock()
+	action()
+	mu.Unlock()
+}</code></pre></div></div></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>Synchronizing goroutines</h2><div class="cols"><div style="flex:2"><ul>
+<li>We’ve used channels for this, but that isn’t really the most correct way to go about things</li>
+<li>The better practice is to use WaitGroup</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">func main() {
+	wg := sync.WaitGroup{}
+
+	for i := 0; rand.Intn(10) != 0; i++ {
+		wg.Add(1) // Increment the WaitGroup counter for each goroutine
+		go func(i int) {
+			for j := 0; j &lt; 10; j++ {
+				fmt.Printf("Goroutine %d: iteration %d\n", i, j)
+			}
+			wg.Done() // Decrement the WaitGroup counter when the goroutine is done
+		}(i)
+	}
+	wg.Wait() // Wait for all goroutines to finish
+}</code></pre></div></div></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>Singleton in Go</h2><div class="cols"><div style="flex:2"><ul>
+<li>The singleton pattern is commonly used in software development</li>
+<li>Restricts the instances of a certain type to one</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">type obj struct{}
+
+var (
+	instance *obj
+	once     sync.Once
+)
+
+func Get() *obj {
+	once.Do(func() {
+		instance = &amp;obj{}
+	})
+	return instance
+}</code></pre></div></div></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>Resource recycling</h2><ul>
+<li>Can use a buffered pool of workers to recycle resources</li>
+<li>Two main methods:</li>
+<li>Get</li>
+<li>Put</li>
+<li>Can be improved with sync.Pool, which has the same methods!</li>
+<li>Get an object from the pool (or create if needed) and return it back</li>
+</ul></section>
+<section class="slide" id="s11"><span class="num">11</span><h2>Conditions</h2><ul>
+<li>Conditional variables are a synchronization mechanism</li>
+<li>We discussed them from the POSIX side, but Go has implementations</li>
+<li>The sync.Cond type is a tool to handle conditional variable behavior</li>
+<li>Broadcast</li>
+<li>Signal</li>
+<li>Wait</li>
+</ul></section>
+<section class="slide" id="s12"><span class="num">12</span><h2>Synchronized maps</h2><ul>
+<li>By default Go maps are not thread safe</li>
+<li>Trying to use them from different Goroutines will cause problems</li>
+<li>Go has a sync.Map structure</li>
+</ul></section>
+<section class="slide" id="s13"><span class="num">13</span><h2>Semaphores</h2><div class="cols"><div style="flex:2"><ul>
+<li>We saw a simple implementation of Semaphores using channels</li>
+<li>But the sync package has a Semaphore implementation</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">func main() {
+	s := semaphore.NewWeighted(int64(10))
+	ctx := context.Background()
+	for i := 0; i &lt; 20; i++ {
+		if err := s.Acquire(ctx, 1); err != nil {
+			log.Fatal(err)
+		}
+		go func(i int) {
+			fmt.Println(i)
+			s.Release(1)
+		}(i)
+	}
+	time.Sleep(time.Second)
+}</code></pre></div></div></section>
+<section class="slide" id="s14"><span class="num">14</span><h2>Atomic operations</h2><ul>
+<li>sync delivers synchronization primitives</li>
+<li>Under the hood it has thread-safe operations on ints and pointers</li>
+<li>The operations are in sync/atomic:</li>
+<li>Integer operations</li>
+<li>Clicker</li>
+<li>Thread-safe floats</li>
+<li>Pointer Operations</li>
+<li>atomic.Value</li>
+</ul></section></main></body></html>

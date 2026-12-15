@@ -1,0 +1,225 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec10-MoreOnProccesses slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><span></span><a href="index.html">All lectures</a><a href="Lec01-sysProg.html">Lec01-sysProg &rarr;</a></nav><section class="slide title" id="s1"><h1>More on Processes</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>Terminating a process _exit() and exit()</h2><ul>
+<li>Processes may terminate in two typical ways:</li>
+<li>Abnormally
+<ul>
+<li>A status of something other than 0</li>
+</ul></li>
+<li>Normally with the _exit() system  call
+<ul>
+<li>A status of 0</li>
+</ul></li>
+</ul></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>Details of process termination</h2><ul>
+<li>During the termination of a process:</li>
+<li>Open file descriptors are close</li>
+<li>File locks are released</li>
+<li>Attached System V shared memory segments are released</li>
+<li>If a controlling process the terminal is disassociated</li>
+<li>POSIX named semaphores are closed</li>
+<li>Message queues are closed</li>
+<li>Process groups are handled appropriately</li>
+<li>Memory locks removed</li>
+<li>Memory mappings are unmapped</li>
+</ul></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>Exit handlers</h2><ul>
+<li>User space cleanup</li>
+<li>Can be set to run upon exit of a process</li>
+<li>Multiple handlers can be registered</li>
+</ul></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>Interactions between fork() … and _exit()</h2><ul>
+<li>When fork() is called a child receives a copy of the parent address space</li>
+<li>IO buffers are duplicated in a child fork()</li>
+<li>If both parent and child exit both may flush their buffer to out</li>
+</ul></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>Process groups, sessions, job control</h2><div class="cols"><div style="flex:1"><ul>
+<li>A processes group is a set of one or more processes in the same PGID</li>
+<li>A session is a collection of process groups</li>
+<li>Sessions and process groups are for shell job control</li>
+</ul></div><div style="flex:1"><img src="images/Lec10-MoreOnProccesses/6/image_1.png" alt="Process groups, sessions, job control" loading="lazy"></div></div></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>Process groups</h2><ul>
+<li>Process groups are:</li>
+<li>A collection of related processes</li>
+<li>Identified by a process group ID</li>
+<li>Typically created by the shell to represent a job</li>
+</ul></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>Process groups</h2><ul>
+<li>Processes in a job must be placed in a single group</li>
+<li>Each child process must be transferred to the process group</li>
+<li>setpgid() can be used to change the process group of a child process</li>
+</ul></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>Sessions</h2><ul>
+<li>Sessions are:</li>
+<li>A collection of one or more process group</li>
+<li>Created when a  process becomes  a session leader</li>
+<li>Identified by a session ID (SID), the PID of the session leader</li>
+</ul></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>Controlling terminals and controlling processes</h2><ul>
+<li>All session processes may have a single controlling terminal</li>
+<li>Sessions initially don’t have a  controlling terminal</li>
+<li>One is established when the session leader first opens a terminal</li>
+</ul></section>
+<section class="slide" id="s11"><span class="num">11</span><h2>Foreground and Background access groups</h2><ul>
+<li>The controlling terminal has a notion of a foreground process group</li>
+<li>This is the only group that can freely read/write to the terminal</li>
+</ul></section>
+<section class="slide" id="s12"><span class="num">12</span><h2>Handling Processes and Daemons</h2><ul>
+<li>Topics being:</li>
+<li>Understanding processes</li>
+<li>Child processes</li>
+<li>Beginning with daemons</li>
+<li>Creating a service</li>
+</ul></section>
+<section class="slide" id="s13"><span class="num">13</span><h2>Go Processes</h2><div class="cols"><div style="flex:2"><ul>
+<li>Processes are important in Linux</li>
+<li>We can start to get some information from/about them</li>
+<li>Go allows the identification of the current process</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">package main
+
+import (
+	"fmt"
+	"os"
+)
+
+func main() {
+	fmt.Println("Current PID:", os.Getpid())
+	fmt.Println("Current Parent PID:", os.Getppid())
+}</code></pre></div></div></section>
+<section class="slide" id="s14"><span class="num">14</span><h2>User and Group ID</h2><div class="cols"><div style="flex:2"><ul>
+<li>Sometimes the user and group IDs are handy</li>
+<li>Names of users and groups can also be retrieved</li>
+</ul></div><div style="flex:3"><img src="images/Lec10-MoreOnProccesses/14/image_2.png" alt="User and Group ID" loading="lazy"><pre><code class="language-go">func main() {
+	//Get the user ID of the process
+	uid := os.Getuid()
+	fmt.Printf("User ID: %d\n", uid)
+	//Get the group ID of the process
+	gid := os.Getgid()
+	fmt.Printf("Group ID: %d\n", gid)
+
+	//get parent process ID
+	ppid := os.Getppid()
+	fmt.Printf("Parent Process ID: %d\n", ppid)
+	//Get the process ID of the process
+	pid := os.Getpid()
+	fmt.Printf("Process ID: %d\n", pid)
+
+	u, err := user.LookupId(strconv.Itoa(uid))
+	if err != nil {
+		fmt.Printf("Error looking up user: %v\n", err)
+		return
+	}
+	fmt.Printf("Username: %s\n", u.Username)
+
+	g, err := user.LookupGroupId(strconv.Itoa(gid))
+	if err != nil {
+		fmt.Printf("Error looking up group: %v\n", err)
+		return
+	}
+	fmt.Printf("Group Name: %s\n", g.Name)
+
+}</code></pre></div></div></section>
+<section class="slide" id="s15"><span class="num">15</span><h2>Working Directory</h2><div class="cols"><div style="flex:2"><ul>
+<li>Knowing where your process is running is important</li>
+<li>Every process has a working directory</li>
+<li>Initially inherited from the parent proc</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">func main() {
+	//pull args, if there is one create a directory with that name and change to it
+	args := os.Args
+	fmt.Printf("Arguments: %v\n", args)
+	if len(args) &lt; 2 {
+		fmt.Printf("No directory name provided, using current directory\n")
+		return
+	}
+	//Get the current working directory
+	cwd, err := os.Getwd()
+	if err != nil {
+		fmt.Printf("Error getting current working directory: %v\n", err)
+		return
+	}
+
+	fmt.Printf("Current Working Directory: %s\n", cwd)
+	dirName := args[1] //only one argument, the directory name
+	err = os.Mkdir(dirName, 0755)
+	if err != nil {
+		fmt.Printf("Error creating directory: %v\n", err)
+		return
+	}
+	fmt.Printf("Directory %s created successfully\n", dirName)
+	err = os.Chdir(dirName)
+	if err != nil {
+		fmt.Printf("Error changing directory: %v\n", err)
+		return
+	}
+	fmt.Printf("Changed to directory: %s\n", dirName)
+	//Get the current working directory again
+	cwd, err = os.Getwd()
+	if err != nil {
+		fmt.Printf("Error getting current working directory: %v\n", err)
+		return
+	}
+	fmt.Printf("Current Working Directory: %s\n", cwd)
+}</code></pre></div></div></section>
+<section class="slide" id="s16"><span class="num">16</span><h2>Child Processes</h2><div class="cols"><div style="flex:2"><ul>
+<li>Go programs can create other processes</li>
+<li>Done via os/exec</li>
+<li>os/exec has a Cmd struct</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">type Cmd struct {
+	Path string // command to run.
+	Args []string // command line arguments (including command)
+	Env []string // environment of the process
+	Dir string // working directory
+	Stdin io.Reader // standard input`
+	Stdout io.Writer // standard output
+	Stderr io.Writer // standard error
+	ExtraFiles []*os.File // additional open files
+	SysProcAttr *syscall.SysProcAttr // os specific attributes
+	Process *os.Process // underlying process
+	ProcessState *os.ProcessState // information on exited processte
+}</code></pre></div></div></section>
+<section class="slide" id="s17"><span class="num">17</span><h2>Standard Input</h2><img src="images/Lec10-MoreOnProccesses/17/image_2.png" alt="Standard Input" loading="lazy"><pre><code class="language-go">func main() {
+	//create a buffer to hold the data we want to send to the child process
+	b := bytes.NewBuffer(nil) //initally empty buffer
+	//create the command
+	cmd := exec.Command("cat") //cat will read from stdin and write to stdout
+	//set the standard input of the command to the buffer
+	cmd.Stdin = b
+	cmd.Stdout = os.Stdout //set the standard output of the command to the standard output of the parent process
+	//write some data to the buffer
+	b.WriteString("Hello, World!\n")
+	b.WriteString("Using the memory space\n")
+	b.WriteString("of the parent process\n")
+	// Print the bytes in the buffer (memory space)
+	b.WriteString(fmt.Sprintf("Buffer memory contents: %v\n", b.Bytes()))
+	//start the command
+	err := cmd.Start()
+	if err != nil {
+		fmt.Printf("Error starting command: %v\n", err)
+		return
+	}
+	cmd.Wait() //wait for the command to finish
+}</code></pre></section></main></body></html>

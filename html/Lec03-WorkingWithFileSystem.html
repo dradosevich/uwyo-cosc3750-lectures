@@ -1,0 +1,373 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec03-WorkingWithFileSystem slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec02-GoOverview.html">&larr; Lec02-GoOverview</a><a href="index.html">All lectures</a><a href="Lec04-MoreFileSystems.html">Lec04-MoreFileSystems &rarr;</a></nav><section class="slide title" id="s1"><h1>Working with the Filesystem</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>Channels</h2><div class="cols"><div style="flex:2"><ul>
+<li>Channels share data, typically connecting execution threads</li>
+<li>Allows the sending and receiving of data without worrying about data safety</li>
+</ul></div><div style="flex:3"><img src="images/Lec03-WorkingWithFileSystem/2/image_2.png" alt="Channels" loading="lazy"><pre><code class="language-go">func main() {
+	// Create a new channel of type string
+	messages := make(chan string)
+
+	// Start a new goroutine that sends a message to the channel
+	go func() {
+		for i := 0; i &lt; 5; i++ {
+			messages &lt;- fmt.Sprintf("ping %d", i)
+			fmt.Println(fmt.Sprintf("ping %d", i))
+		}
+	}()
+
+	// Start a new goroutine that receives messages from the channel
+
+	//So why isn't this a goroutine?
+	for i := 0; i &lt; 5; i++ {
+		//receive the message from the channel
+		msg := &lt;-messages
+		fmt.Println(msg)
+	}
+	//effectively it could be, but then main would exit right away,
+	// we leave it out of a routine to block
+}</code></pre></div></div></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>Memory</h2><ul>
+<li>Go is garbage collected</li>
+<li>Memory uses two main areas:</li>
+<li>Stack
+<ul>
+<li>Grows with each function call</li>
+</ul></li>
+<li>Heap
+<ul>
+<li>A series of dynamically allocated memory regions</li>
+</ul></li>
+</ul></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>Topics</h2><ul>
+<li>File path manipulation</li>
+<li>Reading files</li>
+<li>Writing files</li>
+<li>Filesystem operations</li>
+<li>Packages</li>
+</ul></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>Directories</h2><div class="cols"><div style="flex:2"><ul>
+<li>Several ways in Go</li>
+<li>All system calls for performing I/O</li>
+<li>Really paths are more instructions for the kernel</li>
+<li>The kernel interprets how to handle the path</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">func main() {
+	//get the current working directory
+	dir, err := os.Getwd() //built into os
+	//two returns, always best practice to check for errors
+	if err != nil {
+		log.Fatal(err)
+	} else {
+		fmt.Println("Current working directory:", dir)
+	}
+	//change directory
+	err = os.Chdir("..") //go up one directory
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	if dir, err = os.Getwd(); err != nil {
+		log.Fatal(err)
+	} else {
+		fmt.Println("New working directory:", dir)
+	}
+
+}</code></pre></div></div></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>Directories</h2><div class="cols"><div style="flex:1"><ul>
+<li>File descriptors are used to refer to all types of open files</li>
+<li>Includes:</li>
+<li>Pipes</li>
+<li>FIFOs</li>
+<li>Sockets</li>
+<li>Terminals</li>
+<li>Devices</li>
+<li>Regular files</li>
+</ul></div><div style="flex:1"><img src="images/Lec03-WorkingWithFileSystem/6/image_1.png" alt="Directories" loading="lazy"></div></div></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>Path manipulation</h2><div class="cols"><div style="flex:2"><ul>
+<li>filepath package has less than 20 functions</li>
+<li>But is used to manipulate the path</li>
+<li>I won’t go through them all here</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+)
+
+func main() {
+	//we're going to take a file path as an arg
+	if len(os.Args) != 2 {
+		fmt.Println("Usage: go run pathmanip.go &lt;file-path&gt;")
+		return
+	}
+	inputPath := os.Args[1]
+
+	//get the absolute path
+	absPath, err := filepath.Abs(inputPath)
+	if err != nil {
+		fmt.Println("Error getting absolute path:", err)
+		return
+	}
+	fmt.Println("Absolute path:", absPath)
+
+}</code></pre></div></div></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>Reading from Files</h2><div class="cols"><div style="flex:2"><ul>
+<li>The book says io/ioutil</li>
+<li>But that’s deprecated, use io!</li>
+<li>Io and io.Reader() are going to do a lot for us</li>
+<li>There are four main syscalls:</li>
+<li>open()</li>
+<li>read()</li>
+<li>write()</li>
+<li>close()</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">import (
+	"fmt"
+	"io"
+	"os"
+)
+
+func main() {
+	//open a file
+	file, err := os.Open("ragtime.txt") //read only
+	if err != nil {
+		fmt.Println("Error opening file:", err)
+		return
+	}
+	defer file.Close() //make sure to close the file when done
+	//defer waits until the surrounding function returns
+	//be careful with defer in loops, or when dealing with many files
+	//read the file content
+	content, err := io.ReadAll(file)
+	if err != nil {
+		fmt.Println("Error reading file:", err)
+		return
+	}
+	//print the content to the console
+	fmt.Println(string(content))
+}</code></pre></div></div></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>Reader interfaces</h2><div class="cols"><div style="flex:2"><ul>
+<li>Any operation hat reads from disk comes to the Reader interface</li>
+<li>It fills a slice of bytes with the contents</li>
+<li>Returns the number of bytes read, and an error</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">type Reader interface {
+	Read(p []byte) (n int, err error)
+}</code></pre></div></div></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>File structure</h2><div class="cols"><div style="flex:2"><ul>
+<li>os.Open() most often used for preparing  file for read</li>
+<li>Always remember to close files</li>
+<li>The shell can tell you how many files are open</li>
+<li>And how many are open by a certain process</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">func main() {
+	file, err := os.Open("ragtime.txt")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer file.Close()
+
+	//base byte array buffer
+	buffer := make([]byte, 16) //16 bytes
+	for n := 0; err == nil; {
+		n, err = file.Read(buffer)
+		if err == nil {
+			fmt.Printf("Read %d bytes: %s\n", n, string(buffer[:n]))
+		}
+
+	}
+	if err != nil &amp;&amp; err != io.EOF {
+		fmt.Println("Error reading file:", err)
+	}
+
+	//using bufio for buffered reading
+	fmt.Println("\nUsing bufio for buffered reading:")
+	file.Seek(0, 0) //reset file pointer to beginning
+	reader := bufio.NewReader(file)
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			if err == io.EOF {
+				break
+			}
+			log.Fatal(err)
+		}
+		fmt.Print(line)
+	}
+}</code></pre></div></div></section>
+<section class="slide" id="s11"><span class="num">11</span><h2>Peeking</h2><div class="cols"><div style="flex:2"><ul>
+<li>Allows the reading of content without advancing the read cursor</li>
+<li>Peeked data just stored in a buffer</li>
+<li>Can keep peeking until the desired data is found</li>
+</ul></div><div style="flex:3"><img src="images/Lec03-WorkingWithFileSystem/11/image_2.gif" alt="Peeking" loading="lazy"><pre><code class="language-go">import (
+	"bufio"
+	"fmt"
+	"os"
+)
+
+func main() {
+	if len(os.Args) &lt; 2 {
+		fmt.Println("Usage: go run peeking.go &lt;filename&gt;")
+		return
+	}
+
+	filename := os.Args[1]
+	file, err := os.Open(filename)
+	if err != nil {
+		fmt.Println("Error opening file:", err)
+		return
+	}
+	defer file.Close()
+
+	reader := bufio.NewReader(file)
+	linecount := 1
+	for err == nil {
+		var b byte
+		b, err = reader.ReadByte()
+		if string(b) == "\n" {
+			fmt.Print(string(b))
+			linecount++
+		} else {
+			fmt.Print(string(b))
+		}
+	}
+	fmt.Printf("\nTotal lines: %d\n", linecount)
+}</code></pre></div></div></section>
+<section class="slide" id="s12"><span class="num">12</span><h2>Closer and seeker</h2><ul>
+<li>Go uses interfaces for resource management and file position:</li>
+<li>io.Closer</li>
+<li>Io.Seeker</li>
+<li>close() ensures resources are released</li>
+<li>seek() allows the cursor to move for the current object</li>
+</ul></section>
+<section class="slide" id="s13"><span class="num">13</span><h2>Writing to a file</h2><div class="cols"><div style="flex:2"><ul>
+<li>The os package has a WriteFile method</li>
+<li>The whole writing can be done in a single line</li>
+</ul></div><div style="flex:3"><pre><code class="language-go">func main() {
+	if len(os.Args) &lt; 3 {
+		fmt.Println("Usage: go run writing.go &lt;destination&gt; &lt;contents&gt;")
+		return
+	}
+	destination := os.Args[1]
+	contents := os.Args[2]
+	err := os.WriteFile(destination, []byte(contents), 0644)
+	//0644 is the file permission
+	/*
+		0644 means:
+		- The owner of the file has read and write permissions (6 = 4 + 2).
+		- The group members have read-only permissions (4).
+		- Others (everyone else) also have read-only permissions (4).
+	*/
+	if err != nil {
+		fmt.Println("Error writing to file:", err)
+		return
+	}
+	fmt.Println("Successfully wrote to", destination)
+
+}</code></pre></div></div></section>
+<section class="slide" id="s14"><span class="num">14</span><h2>Writer interface</h2><pre><code class="language-go">func main() {
+	if len(os.Args) &lt; 3 {
+		fmt.Println("Usage: go run writerinter.go &lt;source&gt; &lt;destination&gt;")
+		return
+	}
+	source := os.Args[1]
+	destination := os.Args[2]
+	//open source file
+	src, err := os.Open(source)
+	if err != nil {
+		fmt.Println("Error opening source file:", err)
+		return
+	}
+
+	//go to end of source file
+	curr, err := src.Seek(0, io.SeekEnd)
+	if err != nil {
+		fmt.Println("Error seeking to end of source file:", err)
+		return
+	}
+
+	//create destination file
+	destFile, err := os.Create(destination)
+	if err != nil {
+		fmt.Println("Error creating destination file:", err)
+		return
+	}
+	defer destFile.Close()
+
+	//copy from source to destination in reverse
+	step := int64(1)
+	for curr &gt; 0 {
+		if curr &lt; step {
+			step = curr
+		}
+		_, err = src.Seek(curr-step, io.SeekStart)
+		if err != nil {
+			fmt.Println("Error seeking in source file:", err)
+			return
+		}
+		var b [1]byte
+		_, err = src.Read(b[:])
+		if err != nil {
+			fmt.Println("Error reading from source file:", err)
+			return
+		}
+		_, err = destFile.Write(b[:])
+		if err != nil {
+			fmt.Println("Error writing to destination file:", err)
+			return
+		}
+		curr--
+	}
+	fmt.Println("Successfully copied in reverse from", source, "to", destination)
+
+}</code></pre></section>
+<section class="slide" id="s15"><span class="num">15</span><h2>Buffer and format</h2><ul>
+<li>bytes.Buffer can store data temporarily</li>
+<li>fmt uses buffers extensively</li>
+<li>"A little copy is better than a little dependency."</li>
+</ul></section>
+<section class="slide" id="s16"><span class="num">16</span><h2>Efficient Writing</h2><ul>
+<li>Efficient writing reduces expensive system calls</li>
+<li>`write()` is a system call effectively</li>
+<li>bufio.Writer wraps another interface, writing only when the buffer is full</li>
+<li>Reducing the number of system calls!</li>
+</ul></section>
+<section class="slide" id="s17"><span class="num">17</span><h2>File modes</h2><ul>
+<li>os.OpenFile can choose how files are opened</li>
+<li>O_APPEND</li>
+<li>O_CREATE</li>
+<li>O_EXCL</li>
+<li>O_SYNC</li>
+<li>O_TRUN</li>
+</ul></section>
+<section class="slide" id="s18"><span class="num">18</span><h2>Other operations</h2><ul>
+<li>You can do more than just read and write:</li>
+<li>Create</li>
+<li>Truncate</li>
+<li>Delete</li>
+<li>Move</li>
+<li>Copy</li>
+<li>Stats</li>
+<li>Change properties</li>
+</ul></section></main></body></html>

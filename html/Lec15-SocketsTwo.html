@@ -1,0 +1,139 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lec15-SocketsTwo slides</title><style>
+:root{--bg:#f3f4f6;--card:#fff;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--code:#f6f8fa;--out:#111827;--outfg:#e5e7eb}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--border:#262b36;--code:#0d1017;--out:#05070a;--outfg:#d1d5db}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+nav.top{display:flex;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:16px}
+nav.top a{color:var(--accent);text-decoration:none}
+section.slide{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:24px 32px;margin:0 0 20px;position:relative}
+section.slide .num{position:absolute;top:10px;right:14px;font-size:12px;color:var(--muted)}
+section.slide h2{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--border);font-size:1.5rem}
+section.title{text-align:center;padding:64px 32px}
+section.title h1{font-size:2.2rem;margin:0 0 12px}
+section.title p{color:var(--muted);margin:0;font-size:1.1rem}
+.cols{display:flex;gap:2em;align-items:center}
+.cols>div{min-width:0}
+ul{margin:.3em 0;padding-left:1.4em}li{margin:.25em 0}
+img{max-width:100%;max-height:70vh;display:block;margin:12px auto;border-radius:4px}
+pre{background:var(--code);border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow:auto;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:12px 0;tab-size:4}
+pre code{background:none;padding:0;font:inherit}
+pre.output{background:var(--out);color:var(--outfg);margin-top:-6px}
+pre.output code{color:inherit}
+ol.index{line-height:2}ol.index a{color:var(--accent);text-decoration:none}
+@media (max-width:700px){.cols{flex-direction:column}section.slide{padding:18px}}
+@media print{body{background:#fff}section.slide{break-inside:avoid;box-shadow:none}}
+</style><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css" media="(prefers-color-scheme: dark)"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" media="(prefers-color-scheme: light)"><script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script><script>window.addEventListener("load",function(){if(window.hljs)hljs.highlightAll()})</script></head><body><main><nav class="top"><a href="Lec14-SocketsOne.html">&larr; Lec14-SocketsOne</a><a href="index.html">All lectures</a><a href="Lec16-GoNetworkProgramming.html">Lec16-GoNetworkProgramming &rarr;</a></nav><section class="slide title" id="s1"><h1>Sockets pt2</h1><p>Based on “Hands-On System Programming with Go” and “The Linux Programming Interface”</p></section>
+<section class="slide" id="s2"><span class="num">2</span><h2>Unix Domain Stream Sockets</h2><ul>
+<li>Recall the steps for a server:</li>
+<li>Create sockets
+<ul>
+<li>Remove existing one if needed</li>
+</ul></li>
+<li>Bind to an address, either a path name or an IP</li>
+<li>Listen</li>
+<li>Accept connections</li>
+<li>Steps for a client:</li>
+<li>Create a socket</li>
+<li>Connect to the server</li>
+</ul></section>
+<section class="slide" id="s3"><span class="num">3</span><h2>Datagram Sockets in the Unix Domain</h2><ul>
+<li>Datagram sockets are unreliable</li>
+<li>But that is for network sockets</li>
+<li>For Unix domain the Kernel does the transmission and is reliable</li>
+</ul></section>
+<section class="slide" id="s4"><span class="num">4</span><h2>Unix Domain Socket Permissions</h2><ul>
+<li>The ownership and permission dictate what processes are able to communicate with a socket:</li>
+<li>To connect to a stream socket write permissions are needed</li>
+<li>To send a datagram write permissions are needed</li>
+</ul></section>
+<section class="slide" id="s5"><span class="num">5</span><h2>Creating a connected pair</h2><ul>
+<li>Sometimes a process may create a connected pair of sockets</li>
+<li>The socketpair() systemcall expedites the process</li>
+<li>Can only be used in the Unix domain however</li>
+<li>Effectively a bi-directional pipe, if a stream socket</li>
+<li>A stream pipe!</li>
+</ul></section>
+<section class="slide" id="s6"><span class="num">6</span><h2>Linux Abstract Namespace</h2><ul>
+<li>The abstract namepsace allows a socket to have a name, but without creation in the file system</li>
+<li>Some advantages:</li>
+<li>No collisions</li>
+<li>Not necessary to unlink the socket pathname when done</li>
+<li>Don’t need a filesystem pathname</li>
+</ul></section>
+<section class="slide" id="s7"><span class="num">7</span><h2>Internets</h2><div class="cols"><div style="flex:1"><ul>
+<li>An internetwork, or internet</li>
+<li>Connects different computer networks</li>
+<li>Subnets refer to networks the internet is comprised of</li>
+</ul></div><div style="flex:1"><img src="images/Lec15-SocketsTwo/7/image_1.png" alt="Internets" loading="lazy"></div></div></section>
+<section class="slide" id="s8"><span class="num">8</span><h2>Network protocols and layers</h2><div class="cols"><div style="flex:1"><ul>
+<li>Networking protocols are rules defining the transmission of data</li>
+<li>TCP/IP suite is a layered networking protocol, including the Internet Protocol</li>
+</ul></div><div style="flex:1"><img src="images/Lec15-SocketsTwo/8/image_1.png" alt="Network protocols and layers" loading="lazy"></div></div></section>
+<section class="slide" id="s9"><span class="num">9</span><h2>Data-link Layer</h2><img src="images/Lec15-SocketsTwo/9/image_1.png" alt="Data-link Layer" loading="lazy"><img src="images/Lec15-SocketsTwo/9/image_2.png" alt="Data-link Layer" loading="lazy"></section>
+<section class="slide" id="s10"><span class="num">10</span><h2>The network layer: IP</h2><ul>
+<li>Above the datalink layer is the network layer</li>
+<li>This layer does a variety of tasks:</li>
+<li>Breaking data into fragments</li>
+<li>Routing data across the internet</li>
+<li>Providing services to the transport layer</li>
+</ul></section>
+<section class="slide" id="s11"><span class="num">11</span><h2>IP transmits datagrams</h2><ul>
+<li>IP transmits data in the form of datagrams, or packets</li>
+<li>Datagrams travel independently</li>
+<li>Includes header information</li>
+</ul></section>
+<section class="slide" id="s12"><span class="num">12</span><h2>IP is connectionless and unreliable</h2><ul>
+<li>IP is described as connectionless</li>
+<li>Doesn’t provide a notion of a virtual circuit connecting hosts</li>
+<li>It is also unreliable</li>
+<li>It makes a best effort to transmit datagrams</li>
+</ul></section>
+<section class="slide" id="s13"><span class="num">13</span><h2>IP may fragment data</h2><ul>
+<li>IPv4 datagrams can be up to 65,535 bytes</li>
+<li>IPv6 allows up to 65,575 bytes</li>
+<li>The extra 40 bytes are for the header</li>
+<li>Most data links have an upper limit (the MTU)</li>
+<li>Often 1500 for ethernet</li>
+</ul></section>
+<section class="slide" id="s14"><span class="num">14</span><h2>IP addresses</h2><div class="cols"><div style="flex:1"><ul>
+<li>Contain two parts:</li>
+<li>The network ID, the network for hosts</li>
+<li>The host ID, the host within a network</li>
+<li>IPv4</li>
+<li>Consists of 32 bits</li>
+<li>CIDR notation to specify range</li>
+<li>IPv6</li>
+<li>128 bits instead</li>
+<li>First bits are format prefix</li>
+</ul></div><div style="flex:1"><img src="images/Lec15-SocketsTwo/14/image_1.png" alt="IP addresses" loading="lazy"></div></div></section>
+<section class="slide" id="s15"><span class="num">15</span><h2>The transport layer</h2><ul>
+<li>There are two widely used transport-layer protocols in TCP/IP</li>
+<li>User Datagram Protocol (UDP), for datagram sockets</li>
+<li>Transmission Control Protocol (TCP), for stream sockets</li>
+</ul></section>
+<section class="slide" id="s16"><span class="num">16</span><h2>Port numbers</h2><ul>
+<li>Differentiation of applications on hosts done by port numbers</li>
+<li>IN TCP/UDP these ports are 16-bit numbers</li>
+<li>There are two kinds:</li>
+<li>Well-known, registered, and privileged ports
+<ul>
+<li>Well known 0-1023, also typically privileged</li>
+<li>Registered 1024-49152</li>
+</ul></li>
+<li>Ephemeral ports
+<ul>
+<li>When an application doesn’t select a specific port a short lived number is assigned</li>
+</ul></li>
+</ul></section>
+<section class="slide" id="s17"><span class="num">17</span><h2>UDP</h2><ul>
+<li>User Datagram Protocol</li>
+<li>Adds two features to IP:</li>
+<li>Port numbers</li>
+<li>Data checksums</li>
+<li>Connectionless and unreliable like IP</li>
+</ul></section>
+<section class="slide" id="s18"><span class="num">18</span><h2>TCP</h2><div class="cols"><div style="flex:1"><ul>
+<li>Provides reliable, connection oriented, bi-directional communication channel between two endpoints</li>
+<li>TCP endpoint denotes the information maintained by the kernel</li>
+</ul></div><div style="flex:1"><img src="images/Lec15-SocketsTwo/18/image_1.png" alt="TCP" loading="lazy"></div></div></section></main></body></html>
